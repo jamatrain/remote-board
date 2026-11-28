@@ -2,6 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import {
+  isRemoteStorageEnabled as isUpstashEnabled,
+  loadFromRemoteStorage,
+  saveToRemoteStorage
+} from './remoteStorage.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -94,6 +99,7 @@ function createDefaultStoreConfig(slug = DEFAULT_STORE_SLUG, nombreComercio = DE
           }
         ],
     lastCommand: null,
+    configUpdatedAt: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
@@ -143,6 +149,16 @@ class StoreRepository {
 
   get isSupabaseEnabled() {
     return Boolean(this.supabaseUrl && this.supabaseKey);
+  }
+
+  get isUpstashEnabled() {
+    return isUpstashEnabled();
+  }
+
+  get storageProviderName() {
+    if (this.isSupabaseEnabled) return 'supabase';
+    if (this.isUpstashEnabled) return 'upstash-redis';
+    return 'local-file';
   }
 
   _ensureDirs() {
@@ -223,6 +239,7 @@ class StoreRepository {
         };
         def.promociones = Array.isArray(legacy.promociones) ? legacy.promociones : [];
         def.lastCommand = legacy.lastCommand || null;
+        def.configUpdatedAt = legacy.configUpdatedAt || null;
         def.updatedAt = legacy.updatedAt || def.updatedAt;
       }
       this.stores.set(DEFAULT_STORE_SLUG, def);
@@ -231,6 +248,59 @@ class StoreRepository {
   }
 
   async syncFromSupabaseOnBoot() {
+    // 1. Hidratación desde Upstash Redis si está activo (incluye compatibilidad con kb:board_data de main)
+    if (this.isUpstashEnabled && !this.isSupabaseEnabled) {
+      try {
+        const [upstashDraws, upstashStores, legacyBoard] = await Promise.all([
+          loadFromRemoteStorage('rb:global_draws'),
+          loadFromRemoteStorage('rb:stores_map'),
+          loadFromRemoteStorage()
+        ]);
+        if (upstashDraws && upstashDraws.quinielaVespertina) {
+          this.globalDraws = upstashDraws;
+          this._writeGlobalDrawsToDisk();
+        } else if (legacyBoard && legacyBoard.quinielaVespertina) {
+          this.globalDraws = {
+            ...this.globalDraws,
+            fechaGeneral: legacyBoard.fechaGeneral || '',
+            quinielaVespertina: legacyBoard.quinielaVespertina,
+            tombolaVespertina: legacyBoard.tombolaVespertina,
+            quinielaNocturna: legacyBoard.quinielaNocturna,
+            tombolaNocturna: legacyBoard.tombolaNocturna,
+            cincoDeOro: legacyBoard.cincoDeOro || this.globalDraws.cincoDeOro,
+            updatedAt: legacyBoard.updatedAt || new Date().toISOString()
+          };
+          this._writeGlobalDrawsToDisk();
+        }
+
+        if (upstashStores && typeof upstashStores === 'object') {
+          for (const [slug, st] of Object.entries(upstashStores)) {
+            if (st && st.slug) {
+              this.stores.set(slug, st);
+              this._writeStoreToDisk(st);
+            }
+          }
+        } else if (legacyBoard && (legacyBoard.promociones || legacyBoard.activeScreens)) {
+          const belv = this.stores.get(DEFAULT_STORE_SLUG);
+          if (belv) {
+            belv.pinHash = legacyBoard.pinHash || belv.pinHash;
+            belv.promociones = legacyBoard.promociones || belv.promociones;
+            belv.activeScreens = legacyBoard.activeScreens || belv.activeScreens;
+            belv.rotationSeconds = legacyBoard.rotationSeconds || belv.rotationSeconds;
+            belv.cincoDeOroTema = legacyBoard.cincoDeOro?.tema || belv.cincoDeOroTema;
+            belv.configUpdatedAt = legacyBoard.configUpdatedAt || belv.configUpdatedAt;
+            belv.updatedAt = legacyBoard.updatedAt || belv.updatedAt;
+            this.stores.set(DEFAULT_STORE_SLUG, belv);
+            this._writeStoreToDisk(belv);
+          }
+        }
+        console.log(`☁️ [Upstash Multi-Store] Hidratados ${this.stores.size} comercios desde Redis.`);
+      } catch (err) {
+        console.warn('⚠️ [Upstash Multi-Store] Fallback a disco local:', err.message);
+      }
+      return;
+    }
+
     if (!this.isSupabaseEnabled) return;
 
     try {
@@ -356,10 +426,22 @@ class StoreRepository {
     }
   }
 
+  _persistUpstashSnapshot() {
+    if (!this.isUpstashEnabled || this.isSupabaseEnabled) return;
+    const storesObj = Object.fromEntries(this.stores.entries());
+    saveToRemoteStorage(this.globalDraws, 'rb:global_draws');
+    saveToRemoteStorage(storesObj, 'rb:stores_map');
+    const belvMerged = this.buildBoardView(DEFAULT_STORE_SLUG, { includeInternalHash: true });
+    if (belvMerged) {
+      saveToRemoteStorage(belvMerged);
+    }
+  }
+
   _writeGlobalDrawsToDisk() {
     this._ensureDirs();
     fs.writeFileSync(GLOBAL_DRAWS_FILE, JSON.stringify(this.globalDraws, null, 2), 'utf-8');
     this._syncLegacyBelvedereFile();
+    this._persistUpstashSnapshot();
   }
 
   _writeStoreToDisk(store) {
@@ -369,6 +451,7 @@ class StoreRepository {
     if (store.slug === DEFAULT_STORE_SLUG) {
       this._syncLegacyBelvedereFile();
     }
+    this._persistUpstashSnapshot();
   }
 
   _syncLegacyBelvedereFile() {
@@ -540,6 +623,7 @@ class StoreRepository {
       nombreComercio: store.nombreComercio || DEFAULT_STORE_NAME,
       planStatus: store.planStatus || 'active',
       isPaused: Boolean(store.isPaused),
+      configUpdatedAt: store.configUpdatedAt || null,
       updatedAt: latestTime || new Date().toISOString(),
       rotationSeconds: store.rotationSeconds || 60,
       activeScreens: store.activeScreens,
@@ -599,6 +683,9 @@ class StoreRepository {
     }
     if (payload.cincoDeOro?.tema) {
       store.cincoDeOroTema = payload.cincoDeOro.tema;
+    }
+    if (!payload._syncGlobalDraws || payload.configUpdatedAt) {
+      store.configUpdatedAt = payload.configUpdatedAt || now;
     }
 
     store.updatedAt = now;

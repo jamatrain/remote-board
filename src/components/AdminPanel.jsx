@@ -259,15 +259,22 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     loadData();
   }, [storeSlug]);
 
-  const handleSave = async (customData = null) => {
-    let toSave = data;
+  const handleSave = async (customData = null, { preserveConfigTimestamp = false } = {}) => {
+    let baseData = data;
     if (customData && typeof customData === 'object') {
       const isEvent = 'nativeEvent' in customData || 'target' in customData || '_reactName' in customData || typeof customData.preventDefault === 'function';
       if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.rotationSeconds || customData.nombreComercio)) {
-        toSave = customData;
+        baseData = customData;
       }
     }
-    if (!toSave) return false;
+    if (!baseData) return false;
+
+    const toSave = {
+      ...baseData,
+      configUpdatedAt: (preserveConfigTimestamp && baseData.configUpdatedAt)
+        ? baseData.configUpdatedAt
+        : new Date().toISOString()
+    };
 
     saveLocalData(toSave, storeSlug);
     const nowStr = new Date().toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' });
@@ -315,7 +322,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           if (clientRes.result.updated) {
             const payloadWithGlobalFlag = { ...clientRes.updatedData, _syncGlobalDraws: true };
             setData(clientRes.updatedData);
-            await handleSave(payloadWithGlobalFlag);
+            await handleSave(payloadWithGlobalFlag, { preserveConfigTimestamp: true });
             setSyncFeedback({
               updated: true,
               details: clientRes.result.details,

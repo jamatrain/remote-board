@@ -177,6 +177,13 @@ const handleTvStatus = (req, res) => {
 app.get('/api/tv-status', handleTvStatus);
 app.get('/api/stores/:slug/tv-status', handleTvStatus);
 
+app.get('/api/storage-status', (req, res) => {
+  res.json({
+    remoteStorageEnabled: storeRepository.isSupabaseEnabled || storeRepository.isUpstashEnabled,
+    provider: storeRepository.storageProviderName
+  });
+});
+
 const handleVerifyPin = (req, res) => {
   const slug = resolveRequestSlug(req);
   if (!storeRepository.hasStore(slug)) {

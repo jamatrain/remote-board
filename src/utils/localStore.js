@@ -1,10 +1,11 @@
 /**
  * Utilidades para la base de datos local y persistencia en el dispositivo del administrador.
  * Soporta aislamiento por `storeSlug` preservando intactas las claves originales
- * (`kb_admin_board_data` y `kb_admin_board_backup`) para Kiosko Belvedere (`belvedere`).
+ * (`kb_admin_board_data` y `kb_admin_board_backup`) para Kiosko Belvedere (`belvedere`),
+ * e incorpora comparación real de fechas `DD/MM/AA` + `configUpdatedAt` separado de `updatedAt`.
  */
 
-import { DEFAULT_STORE_SLUG, normalizeStoreSlug } from './storeContext';
+import { DEFAULT_STORE_SLUG, normalizeStoreSlug } from './storeContext.js';
 
 function resolveStorageKey(storeSlug = DEFAULT_STORE_SLUG) {
   const clean = normalizeStoreSlug(storeSlug);
@@ -16,9 +17,6 @@ function resolveBackupKey(storeSlug = DEFAULT_STORE_SLUG) {
   return clean === DEFAULT_STORE_SLUG ? 'kb_admin_board_backup' : `kb_admin_board_backup__${clean}`;
 }
 
-/**
- * Obtiene los datos guardados en el almacenamiento local del dispositivo para el comercio.
- */
 export function getLocalData(storeSlug = DEFAULT_STORE_SLUG) {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
@@ -31,9 +29,6 @@ export function getLocalData(storeSlug = DEFAULT_STORE_SLUG) {
   }
 }
 
-/**
- * Guarda los datos en el almacenamiento local del dispositivo con timestamp.
- */
 export function saveLocalData(data, storeSlug = DEFAULT_STORE_SLUG) {
   if (typeof window === 'undefined' || !window.localStorage || !data) return false;
   try {
@@ -50,9 +45,6 @@ export function saveLocalData(data, storeSlug = DEFAULT_STORE_SLUG) {
   }
 }
 
-/**
- * Verifica si existen datos previos guardados en este dispositivo para el comercio.
- */
 export function hasLocalData(storeSlug = DEFAULT_STORE_SLUG) {
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
@@ -62,9 +54,6 @@ export function hasLocalData(storeSlug = DEFAULT_STORE_SLUG) {
   }
 }
 
-/**
- * Crea un respaldo de seguridad previo a sobrescrituras.
- */
 export function createSafetyBackup(data, storeSlug = DEFAULT_STORE_SLUG) {
   if (typeof window === 'undefined' || !window.localStorage || !data) return;
   try {
@@ -80,9 +69,6 @@ export function createSafetyBackup(data, storeSlug = DEFAULT_STORE_SLUG) {
   }
 }
 
-/**
- * Descarga una copia de seguridad física en formato JSON.
- */
 export function exportBackupJson(data, storeSlug = DEFAULT_STORE_SLUG) {
   try {
     const clean = normalizeStoreSlug(storeSlug);
@@ -106,9 +92,6 @@ export function exportBackupJson(data, storeSlug = DEFAULT_STORE_SLUG) {
   }
 }
 
-/**
- * Lee y valida un archivo JSON de respaldo seleccionado por el usuario.
- */
 export function importBackupJson(file) {
   return new Promise((resolve, reject) => {
     if (!file) return reject(new Error('No se seleccionó ningún archivo'));
@@ -129,9 +112,6 @@ export function importBackupJson(file) {
   });
 }
 
-/**
- * Restablece la base de datos local a valores vacíos para este comercio.
- */
 export function clearLocalData(storeSlug = DEFAULT_STORE_SLUG) {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
@@ -142,56 +122,78 @@ export function clearLocalData(storeSlug = DEFAULT_STORE_SLUG) {
 }
 
 /**
- * Compara y sincroniza inteligentemente los datos del servidor (Render/Supabase) con la base local (celular).
+ * Convierte fechas 'DD/MM/AA' o 'AAAA-MM-DD' a timestamp numérico para evitar bugs en cambios de mes (ej. 30/11 vs 01/12).
  */
+export function parseFechaToTimestamp(fechaStr) {
+  if (!fechaStr || typeof fechaStr !== 'string') return 0;
+  const trimmed = fechaStr.trim();
+  const ddmmyy = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+  if (ddmmyy) {
+    const day = Number(ddmmyy[1]);
+    const month = Number(ddmmyy[2]) - 1;
+    const year = ddmmyy[3].length === 2 ? 2000 + Number(ddmmyy[3]) : Number(ddmmyy[3]);
+    return new Date(year, month, day).getTime() || 0;
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function pickNewerLotteryGame(serverGame, localGame) {
+  const serverTs = parseFechaToTimestamp(serverGame?.fecha);
+  const localTs = parseFechaToTimestamp(localGame?.fecha);
+  return serverTs >= localTs && serverTs > 0 ? serverGame : localGame || serverGame;
+}
+
+function pickNewerCincoDeOro(serverC5, localC5) {
+  const serverTs = parseFechaToTimestamp(serverC5?.fecha);
+  const localTs = parseFechaToTimestamp(localC5?.fecha);
+  const newerDraws = serverTs >= localTs && serverTs > 0 ? serverC5 : localC5 || serverC5;
+  return {
+    ...newerDraws,
+    tema: localC5?.tema || serverC5?.tema || 'blue'
+  };
+}
+
 export function reconcileData(serverData, localData) {
   if (!serverData && !localData) return { dataToUse: null, shouldRepopulateServer: false };
   if (!localData) return { dataToUse: serverData, shouldRepopulateServer: false };
   if (!serverData) return { dataToUse: localData, shouldRepopulateServer: true };
 
-  // Si la caché local pertenecía a otro comercio, descartarla a favor del servidor
   if (serverData.storeSlug && localData.storeSlug && serverData.storeSlug !== localData.storeSlug) {
     return { dataToUse: serverData, shouldRepopulateServer: false };
   }
 
-  const serverTime = serverData.updatedAt ? new Date(serverData.updatedAt).getTime() : 0;
+  const serverConfigTime = serverData.configUpdatedAt ? new Date(serverData.configUpdatedAt).getTime() : 0;
   const localTime = localData.updatedAt ? new Date(localData.updatedAt).getTime() : 0;
   const localSavedTime = localData._localSavedAt ? new Date(localData._localSavedAt).getTime() : localTime;
+  const localConfigTime = localData.configUpdatedAt
+    ? new Date(localData.configUpdatedAt).getTime()
+    : localSavedTime;
 
-  const isServerStale = localSavedTime > serverTime || localTime > serverTime;
+  const isLocalConfigNewer = localConfigTime > serverConfigTime;
   const hasLocalPromos = Array.isArray(localData.promociones) && localData.promociones.length > 0;
   const serverHasNoPromos = !Array.isArray(serverData.promociones) || serverData.promociones.length === 0;
 
-  if (isServerStale || (hasLocalPromos && serverHasNoPromos && serverData.planStatus !== 'suspended')) {
+  if ((isLocalConfigNewer || (hasLocalPromos && serverHasNoPromos)) && serverData.planStatus !== 'suspended') {
+    const resolvedConfigTimestamp =
+      localData.configUpdatedAt ||
+      (localConfigTime > 0 ? new Date(localConfigTime).toISOString() : new Date().toISOString());
+
     const merged = {
       ...serverData,
       ...localData,
       storeSlug: serverData.storeSlug || localData.storeSlug,
       nombreComercio: localData.nombreComercio || serverData.nombreComercio,
       planStatus: serverData.planStatus || localData.planStatus || 'active',
-      quinielaVespertina:
-        serverData.quinielaVespertina?.fecha >= (localData.quinielaVespertina?.fecha || '')
-          ? serverData.quinielaVespertina
-          : localData.quinielaVespertina,
-      tombolaVespertina:
-        serverData.tombolaVespertina?.fecha >= (localData.tombolaVespertina?.fecha || '')
-          ? serverData.tombolaVespertina
-          : localData.tombolaVespertina,
-      quinielaNocturna:
-        serverData.quinielaNocturna?.fecha >= (localData.quinielaNocturna?.fecha || '')
-          ? serverData.quinielaNocturna
-          : localData.quinielaNocturna,
-      tombolaNocturna:
-        serverData.tombolaNocturna?.fecha >= (localData.tombolaNocturna?.fecha || '')
-          ? serverData.tombolaNocturna
-          : localData.tombolaNocturna,
+      quinielaVespertina: pickNewerLotteryGame(serverData.quinielaVespertina, localData.quinielaVespertina),
+      tombolaVespertina: pickNewerLotteryGame(serverData.tombolaVespertina, localData.tombolaVespertina),
+      quinielaNocturna: pickNewerLotteryGame(serverData.quinielaNocturna, localData.quinielaNocturna),
+      tombolaNocturna: pickNewerLotteryGame(serverData.tombolaNocturna, localData.tombolaNocturna),
       promociones: localData.promociones || serverData.promociones || [],
       rotationSeconds: localData.rotationSeconds || serverData.rotationSeconds || 60,
       activeScreens: localData.activeScreens || serverData.activeScreens,
-      cincoDeOro: {
-        ...serverData.cincoDeOro,
-        tema: localData.cincoDeOro?.tema || serverData.cincoDeOro?.tema || 'blue'
-      },
+      cincoDeOro: pickNewerCincoDeOro(serverData.cincoDeOro, localData.cincoDeOro),
+      configUpdatedAt: resolvedConfigTimestamp,
       updatedAt: new Date().toISOString()
     };
     return { dataToUse: merged, shouldRepopulateServer: true };
