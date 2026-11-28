@@ -195,6 +195,7 @@ export function reconcileData(serverData, localData) {
       rotationSeconds: localData.rotationSeconds || serverData.rotationSeconds || 60,
       activeScreens: localData.activeScreens || serverData.activeScreens,
       cincoDeOro: pickNewerCincoDeOro(serverData.cincoDeOro, localData.cincoDeOro),
+      lastCommand: null,
       configUpdatedAt: resolvedConfigTimestamp,
       updatedAt: new Date().toISOString()
     };

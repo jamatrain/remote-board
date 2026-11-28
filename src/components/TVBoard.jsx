@@ -63,7 +63,18 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
   const [syncToast, setSyncToast] = useState(false);
 
   const slidesCountRef = useRef(1);
-  const lastProcessedCmdIdRef = useRef(null);
+  const slidesListRef = useRef([]);
+  const cmdStorageKey = `rb_last_cmd_${storeSlug}`;
+  const lastProcessedCmdIdRef = useRef(() => {
+    try {
+      return Number(sessionStorage.getItem(`rb_last_cmd_${storeSlug}`) || 0);
+    } catch {
+      return 0;
+    }
+  });
+  if (typeof lastProcessedCmdIdRef.current === 'function') {
+    lastProcessedCmdIdRef.current = lastProcessedCmdIdRef.current();
+  }
   const lastUpdatedAtRef = useRef(data?.updatedAt || '');
 
   const updateDataWithCache = (newData) => {
@@ -90,8 +101,26 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
 
   const executeControlCommand = (cmd) => {
     if (!cmd || !cmd.action) return;
-    if (cmd.id && lastProcessedCmdIdRef.current === cmd.id) return;
-    if (cmd.id) lastProcessedCmdIdRef.current = cmd.id;
+    // Ignorar comandos viejos (> 10 seg) para jamás repetir un reload histórico
+    if (cmd.id && Date.now() - Number(cmd.id) > 10000) return;
+
+    let storedLastId = Number(lastProcessedCmdIdRef.current || 0);
+    try {
+      const fromSession = Number(sessionStorage.getItem(cmdStorageKey) || 0);
+      if (fromSession > storedLastId) storedLastId = fromSession;
+    } catch {
+      // ignore
+    }
+
+    if (cmd.id && Number(cmd.id) <= storedLastId) return;
+    if (cmd.id) {
+      lastProcessedCmdIdRef.current = Number(cmd.id);
+      try {
+        sessionStorage.setItem(cmdStorageKey, String(cmd.id));
+      } catch {
+        // ignore
+      }
+    }
 
     const count = slidesCountRef.current || 1;
     if (cmd.action === 'reload') {
@@ -99,20 +128,30 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       return;
     }
     if (cmd.action === 'next') {
-      setCurrentSlideIndex(prev => (prev + 1) % count);
+      setCurrentSlideIndex((prev) => (prev + 1) % count);
       setProgress(0);
     } else if (cmd.action === 'prev') {
-      setCurrentSlideIndex(prev => (prev - 1 + count) % count);
+      setCurrentSlideIndex((prev) => (prev - 1 + count) % count);
       setProgress(0);
     } else if (cmd.action === 'pause') {
       setIsPaused(true);
     } else if (cmd.action === 'resume') {
       setIsPaused(false);
     } else if (cmd.action === 'togglePause') {
-      setIsPaused(typeof cmd.isPaused === 'boolean' ? cmd.isPaused : p => !p);
-    } else if (cmd.action === 'goto' && typeof cmd.slideIndex === 'number') {
-      setCurrentSlideIndex(cmd.slideIndex % count);
-      setProgress(0);
+      setIsPaused(typeof cmd.isPaused === 'boolean' ? cmd.isPaused : (p) => !p);
+    } else if (cmd.action === 'goto') {
+      if (cmd.slideId && Array.isArray(slidesListRef.current)) {
+        const idxById = slidesListRef.current.findIndex(
+          (s) => s.id === cmd.slideId || String(s.id).startsWith(cmd.slideId)
+        );
+        if (idxById >= 0) {
+          setCurrentSlideIndex(idxById);
+          setProgress(0);
+        }
+      } else if (typeof cmd.slideIndex === 'number') {
+        setCurrentSlideIndex(cmd.slideIndex % count);
+        setProgress(0);
+      }
     }
     if (typeof cmd.isPaused === 'boolean') {
       setIsPaused(cmd.isPaused);
@@ -353,13 +392,14 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
 
     if (data.mediosPago?.enabled) {
       slides.push({
-        id: `mediosPago-${data.mediosPago.tema || 'mercado'}`,
+        id: 'mediosPago',
         title: `${storeName}: Medios de Pago`,
         component: <PaymentMethodsSlide mediosPago={data.mediosPago} storeName={storeName} />
       });
     }
   }
 
+  slidesListRef.current = slides;
   slidesCountRef.current = Math.max(1, slides.length);
   const durationSec = Math.max(5, parseInt(data?.rotationSeconds, 10) || 60);
 

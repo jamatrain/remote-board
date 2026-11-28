@@ -426,7 +426,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     };
   }, [isAuthenticated, apiBase, saveSuccess]);
 
-  const sendTvControl = async (action, slideIndex = null) => {
+  const sendTvControl = async (action, slideIndex = null, slideId = null) => {
     try {
       const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
       const res = await fetch(`${apiBase}/control`, {
@@ -435,7 +435,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           'Content-Type': 'application/json',
           'x-admin-pin': authPin
         },
-        body: JSON.stringify({ action, slideIndex })
+        body: JSON.stringify({ action, slideIndex, slideId })
       });
       if (res.status === 401) {
         handleLogoutPin();
@@ -979,7 +979,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     <button
                       key={p.id || i}
                       type="button"
-                      onClick={() => sendTvControl('goto', i)}
+                      onClick={() => sendTvControl('goto', i, p.id)}
                       className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500 active:text-black text-xs font-bold text-amber-300 rounded-lg whitespace-nowrap border border-amber-500/40 shadow-sm transition"
                     >
                       #{i + 1} {(p.titulo || 'Anuncio').slice(0, 22)}
@@ -988,18 +988,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 {data.mediosPago?.enabled && (
                   <button
                     type="button"
-                    onClick={() =>
-                      sendTvControl(
-                        'goto',
-                        (data.promociones || []).filter((p) => p && p.active !== false).length
-                      )
-                    }
+                    onClick={() => sendTvControl('goto', null, 'mediosPago')}
                     className="px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 active:bg-sky-500 active:text-black text-xs font-black text-sky-300 rounded-lg whitespace-nowrap border border-sky-400/50 shadow-sm transition"
                   >
                     💳 Medios de Pago
                   </button>
                 )}
-                {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && (
+                {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && !data.mediosPago?.enabled && (
                   <span className="text-xs text-gray-500 italic">Creá una oferta abajo para saltar directo desde acá.</span>
                 )}
               </div>
@@ -1007,53 +1002,62 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 0)}
+                  onClick={() => sendTvControl('goto', 0, 'quinielaVespertina')}
                   className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
                 >
                   Quiniela Vesp
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 1)}
+                  onClick={() => sendTvControl('goto', 1, 'tombolaVespertina')}
                   className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
                 >
                   Tómbola Vesp
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 2)}
+                  onClick={() => sendTvControl('goto', 2, 'quinielaNocturna')}
                   className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
                 >
                   Quiniela Noct
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 3)}
+                  onClick={() => sendTvControl('goto', 3, 'tombolaNocturna')}
                   className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
                 >
                   Tómbola Noct
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 4)}
+                  onClick={() => sendTvControl('goto', 4, 'cincoDeOroSorteo')}
                   className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-xs font-black text-white rounded-lg whitespace-nowrap border border-blue-400 shadow-md"
                 >
                   🪙 Sorteo 5 Oro
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 5)}
+                  onClick={() => sendTvControl('goto', 5, 'cincoDeOro-')}
                   className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 active:bg-indigo-800 text-xs font-black text-yellow-300 rounded-lg whitespace-nowrap border border-indigo-400 shadow-md"
                 >
                   💰 Pozos 5 Oro
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendTvControl('goto', 6)}
+                  onClick={() => sendTvControl('goto', 6, 'promo-')}
                   className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
                 >
                   ★ Ofertas
                 </button>
+                {data.mediosPago?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => sendTvControl('goto', null, 'mediosPago')}
+                    className="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
+                  >
+                    💳 Medios de Pago
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2003,9 +2007,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             }
           };
 
-          const updateMedios = (patch) => {
+          const updateMedios = (patch, { autoEnable = true } = {}) => {
             const next = {
               ...mediosCfg,
+              ...(autoEnable && patch.enabled === undefined ? { enabled: true } : {}),
               ...patch,
               metodos: {
                 ...mediosCfg.metodos,
@@ -2019,7 +2024,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
 
           return (
             <div className="bg-gray-900 border border-sky-800/50 rounded-2xl p-4 sm:p-5 flex flex-col gap-5 shadow-xl">
-              {/* Header + Interruptor Principal */}
+              {/* Header + Interruptor Principal + Botón Mostrar Ahora */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3.5">
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-sky-400 uppercase tracking-wide flex items-center gap-2">
@@ -2031,20 +2036,35 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const updated = updateMedios({ enabled: !mediosCfg.enabled });
-                    await handleSave(updated);
-                  }}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg border flex items-center gap-2 ${
-                    mediosCfg.enabled
-                      ? 'bg-emerald-500 text-black border-emerald-300'
-                      : 'bg-gray-800 text-gray-300 border-gray-700 hover:bg-gray-700'
-                  }`}
-                >
-                  <span>{mediosCfg.enabled ? '🟢 Activa en el TV' : '⚪ Desactivada (Tocar para Activar)'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const updated = updateMedios({ enabled: !mediosCfg.enabled }, { autoEnable: false });
+                      await handleSave(updated);
+                    }}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg border flex items-center gap-2 ${
+                      mediosCfg.enabled
+                        ? 'bg-emerald-500 text-black border-emerald-300'
+                        : 'bg-gray-800 text-gray-300 border-gray-700 hover:bg-gray-700'
+                    }`}
+                  >
+                    <span>{mediosCfg.enabled ? '🟢 Activa en Rotación' : '⚪ Inactiva (Activar)'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const updated = updateMedios({ enabled: true }, { autoEnable: true });
+                      await handleSave(updated);
+                      setTimeout(() => sendTvControl('goto', null, 'mediosPago'), 180);
+                    }}
+                    className="px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition flex items-center gap-1.5"
+                  >
+                    <Tv className="w-4 h-4" />
+                    <span>Guardar y Ver Ahora en TV</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

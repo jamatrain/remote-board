@@ -689,6 +689,12 @@ class StoreRepository {
         }
       : store.activeScreens;
 
+    const nowMs = Date.now();
+    const freshCommand =
+      store.lastCommand && store.lastCommand.id && nowMs - Number(store.lastCommand.id) < 8000
+        ? store.lastCommand
+        : null;
+
     const view = {
       storeSlug: store.slug,
       storeType: resolvedType,
@@ -716,7 +722,7 @@ class StoreRepository {
       mediosPago: isSuspended
         ? { ...(store.mediosPago || {}), enabled: false }
         : store.mediosPago || { enabled: false },
-      lastCommand: store.lastCommand || null
+      lastCommand: freshCommand
     };
 
     if (options.includeInternalHash) {
@@ -802,7 +808,7 @@ class StoreRepository {
     };
   }
 
-  recordControlCommand(slug, { action, slideIndex }) {
+  recordControlCommand(slug, { action, slideIndex, slideId }) {
     const store = this.getStore(slug);
     if (!store) throw new Error('Comercio no encontrado');
 
@@ -811,13 +817,16 @@ class StoreRepository {
     else if (action === 'resume') isPaused = false;
     else if (action === 'togglePause') isPaused = !isPaused;
 
-    const command = { action, slideIndex, isPaused, id: Date.now() };
+    const command = { action, slideIndex, slideId, isPaused, id: Date.now() };
     store.isPaused = isPaused;
     store.lastCommand = command;
     store.updatedAt = new Date().toISOString();
 
     this.stores.set(store.slug, store);
-    this._writeStoreToDisk(store);
+    // No persistir en disco un comando efímero 'reload' para evitar loops tras reinicios
+    if (action !== 'reload') {
+      this._writeStoreToDisk(store);
+    }
     return command;
   }
 }

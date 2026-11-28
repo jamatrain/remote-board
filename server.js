@@ -234,8 +234,8 @@ app.post('/api/stores/:slug/data', verifyStorePinMiddleware, handleSaveData);
 
 const handleControl = (req, res) => {
   const slug = req.storeSlug;
-  const { action, slideIndex } = req.body;
-  const command = storeRepository.recordControlCommand(slug, { action, slideIndex });
+  const { action, slideIndex, slideId } = req.body;
+  const command = storeRepository.recordControlCommand(slug, { action, slideIndex, slideId });
   broadcastStoreControl(slug, command);
   res.json({ success: true, command });
 };
