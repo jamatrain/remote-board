@@ -4,6 +4,7 @@ import { QuinielaSlide } from './slides/QuinielaSlide';
 import { CincoDeOroSlide } from './slides/CincoDeOroSlide';
 import { CincoDeOroSorteoSlide } from './slides/CincoDeOroSorteoSlide';
 import { PromoSlide } from './slides/PromoSlide';
+import { PaymentMethodsSlide } from './slides/PaymentMethodsSlide';
 import {
   DEFAULT_STORE_SLUG,
   DEFAULT_STORE_NAME,
@@ -347,6 +348,14 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
             component: <PromoSlide promo={promo} storeName={storeName} storeType={storeType} />
           });
         }
+      });
+    }
+
+    if (data.mediosPago?.enabled) {
+      slides.push({
+        id: `mediosPago-${data.mediosPago.tema || 'mercado'}`,
+        title: `${storeName}: Medios de Pago`,
+        component: <PaymentMethodsSlide mediosPago={data.mediosPago} storeName={storeName} />
       });
     }
   }

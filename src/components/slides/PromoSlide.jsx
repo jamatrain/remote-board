@@ -49,6 +49,20 @@ export const PROMO_THEMES = [
     defaultBanner: '🎃 ESPECIAL HALLOWEEN • PRECIOS DE MIEDO 🦇'
   },
   {
+    id: 'cyberweek',
+    category: 'seasonal',
+    label: '💻 Cyber Week',
+    fullName: 'Cyber Week / Cyber Lunes UY',
+    previewBg: 'bg-gradient-to-br from-[#020617] via-[#0284c7] to-[#7e22ce]',
+    gradient: 'from-[#030712] via-[#0c4a6e] to-[#4c1d95]',
+    badgeBg: '#06b6d4',
+    badgeTextColor: '#000000',
+    badgeBorder: '#fde047',
+    priceColor: '#0284c7',
+    accentBorder: '#22d3ee',
+    defaultBanner: '💻 CYBER WEEK URUGUAY • DESCUENTOS WEB & LOCAL ⚡'
+  },
+  {
     id: 'blackfriday',
     category: 'seasonal',
     label: '🖤 Black Promo',
@@ -181,6 +195,17 @@ export const QUICK_TEMPLATES = [
     precio: '$ 590',
     precioAnterior: '$ 1.190',
     tema: 'liquidacion',
+    modelo: 'urgencia'
+  },
+  {
+    id: 'tpl-cyberweek',
+    label: '💻 Cyber Week UY',
+    tag: '⚡ CYBER WEEK',
+    titulo: '¡Semana Cyber en Nuestro Local!',
+    subtitulo: 'Precios de web directo en mostrador • Hasta agotar stock',
+    precio: '$ 890',
+    precioAnterior: '$ 1.390',
+    tema: 'cyberweek',
     modelo: 'urgencia'
   },
   {
@@ -497,6 +522,143 @@ function FestiveChristmasTree({ x = 18, y = 378, scale = 1 }) {
 }
 
 /**
+ * Calabaza 3D esculpida para Halloween: gajos sombreados con volumen real,
+ * tallo leñoso con zarcillo en espiral y fuego interior radiante en ojos y sonrisa.
+ */
+function SculptedHalloweenPumpkin({ x = 24, y = 485, scale = 1, flip = false, uid = 'pk1' }) {
+  const outerG = `pkOuter_${uid}`;
+  const midG = `pkMid_${uid}`;
+  const centerG = `pkCenter_${uid}`;
+  const fireG = `pkFire_${uid}`;
+
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${flip ? -scale : scale}, ${scale})`}>
+      <defs>
+        <radialGradient id={outerG} cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#fb923c" />
+          <stop offset="60%" stopColor="#c2410c" />
+          <stop offset="100%" stopColor="#431407" />
+        </radialGradient>
+        <radialGradient id={midG} cx="40%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#fdba74" />
+          <stop offset="45%" stopColor="#ea580c" />
+          <stop offset="100%" stopColor="#7c2d12" />
+        </radialGradient>
+        <radialGradient id={centerG} cx="45%" cy="25%" r="75%">
+          <stop offset="0%" stopColor="#fed7aa" />
+          <stop offset="35%" stopColor="#f97316" />
+          <stop offset="85%" stopColor="#9a3412" />
+          <stop offset="100%" stopColor="#431407" />
+        </radialGradient>
+        <linearGradient id={fireG} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="35%" stopColor="#fef08a" />
+          <stop offset="85%" stopColor="#facc15" />
+          <stop offset="100%" stopColor="#ea580c" />
+        </linearGradient>
+      </defs>
+
+      {/* Sombra proyectada en la colina */}
+      <ellipse cx="90" cy="148" rx="78" ry="14" fill="rgba(0,0,0,0.65)" />
+
+      {/* Tallo leñoso curvado + zarcillo verde */}
+      <path
+        d="M 82,34 C 80,10 95,-4 112,2 L 106,14 C 96,12 94,22 97,34 Z"
+        fill="#3f6212"
+        stroke="#1a2e05"
+        strokeWidth="2.5"
+      />
+      <path
+        d="M 98,22 C 118,12 132,26 122,36 C 114,42 108,32 116,28"
+        fill="none"
+        stroke="#4ade80"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+
+      {/* Gajos traseros exteriores */}
+      <ellipse cx="38" cy="90" rx="34" ry="54" fill={`url(#${outerG})`} stroke="#431407" strokeWidth="2.5" />
+      <ellipse cx="142" cy="90" rx="34" ry="54" fill={`url(#${outerG})`} stroke="#431407" strokeWidth="2.5" />
+
+      {/* Gajos intermedios 3D */}
+      <ellipse cx="60" cy="92" rx="38" ry="58" fill={`url(#${midG})`} stroke="#431407" strokeWidth="2.5" />
+      <ellipse cx="120" cy="92" rx="38" ry="58" fill={`url(#${midG})`} stroke="#431407" strokeWidth="2.5" />
+
+      {/* Gajo frontal principal con brillo especular */}
+      <ellipse cx="90" cy="94" rx="42" ry="60" fill={`url(#${centerG})`} stroke="#7c2d12" strokeWidth="2.5" />
+      <ellipse cx="76" cy="58" rx="12" ry="20" fill="rgba(255,255,255,0.22)" transform="rotate(-12 76 58)" />
+
+      {/* Ojos tallados con bisel oscuro + fuego interior */}
+      <polygon points="52,78 70,50 82,80" fill="#431407" />
+      <polygon points="56,76 70,55 79,78" fill={`url(#${fireG})`} />
+
+      <polygon points="128,78 110,50 98,80" fill="#431407" />
+      <polygon points="124,76 110,55 101,78" fill={`url(#${fireG})`} />
+
+      {/* Nariz tallada */}
+      <polygon points="90,74 81,90 99,90" fill={`url(#${fireG})`} stroke="#431407" strokeWidth="1.5" />
+
+      {/* Sonrisa dentada iluminada con profundidad */}
+      <path
+        d="M 44,102 L 60,112 L 68,100 L 82,114 L 90,102 L 98,114 L 112,100 L 120,112 L 136,102 C 126,136 108,144 90,144 C 72,144 54,136 44,102 Z"
+        fill="#431407"
+      />
+      <path
+        d="M 49,105 L 61,114 L 69,103 L 82,116 L 90,105 L 98,116 L 111,103 L 119,114 L 131,105 C 122,131 106,138 90,138 C 74,138 58,131 49,105 Z"
+        fill={`url(#${fireG})`}
+      />
+    </g>
+  );
+}
+
+/**
+ * Ramillete de Globos de Fiesta 3D con brillo de helio e hilos dorados para Día Especial.
+ */
+function FestiveBalloonCluster({ x = 25, y = 120, scale = 1, uid = 'bl1' }) {
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`} className="animate-bat-float">
+      <defs>
+        <radialGradient id={`balGold_${uid}`} cx="32%" cy="28%" r="68%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="28%" stopColor="#fef08a" />
+          <stop offset="70%" stopColor="#eab308" />
+          <stop offset="100%" stopColor="#854d0e" />
+        </radialGradient>
+        <radialGradient id={`balRose_${uid}`} cx="32%" cy="28%" r="68%">
+          <stop offset="0%" stopColor="#fce7f3" />
+          <stop offset="30%" stopColor="#f472b6" />
+          <stop offset="75%" stopColor="#db2777" />
+          <stop offset="100%" stopColor="#831843" />
+        </radialGradient>
+        <radialGradient id={`balPearl_${uid}`} cx="35%" cy="30%" r="68%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="55%" stopColor="#fbcfe8" />
+          <stop offset="100%" stopColor="#be185d" />
+        </radialGradient>
+      </defs>
+
+      {/* Hilos dorados ondulados */}
+      <path d="M 42,102 Q 55,148 46,195" fill="none" stroke="#fde047" strokeWidth="2.5" />
+      <path d="M 96,86 Q 82,140 62,195" fill="none" stroke="#fde047" strokeWidth="2.5" />
+      <path d="M 68,122 Q 66,162 54,195" fill="none" stroke="#ffffff" strokeWidth="2" />
+
+      {/* Globo trasero dorado */}
+      <ellipse cx="96" cy="42" rx="34" ry="42" fill={`url(#${`balGold_${uid}`})`} />
+      <polygon points="96,83 90,91 102,91" fill="#ca8a04" />
+
+      {/* Globo izquierdo fucsia/rosa */}
+      <ellipse cx="42" cy="58" rx="35" ry="43" fill={`url(#${`balRose_${uid}`})`} />
+      <polygon points="42,100 36,108 48,108" fill="#be185d" />
+
+      {/* Globo frontal perlado */}
+      <ellipse cx="70" cy="80" rx="32" ry="40" fill={`url(#${`balPearl_${uid}`})`} />
+      <ellipse cx="59" cy="64" rx="7" ry="13" fill="rgba(255,255,255,0.65)" transform="rotate(-18 59 64)" />
+      <polygon points="70,119 64,127 76,127" fill="#fbcfe8" />
+    </g>
+  );
+}
+
+/**
  * Escenografía televisiva completa por motivo (100% SVG vectorial offline de alto contraste).
  * Diseñada en los márgenes laterales/esquinas para enmarcar el anuncio con fuerza visual
  * desde 6+ metros sin obstaculizar jamás el título ni el precio central.
@@ -657,86 +819,104 @@ function SeasonalScenography({ tema }) {
   }
 
   // =========================================================================
-  // 2. HALLOWEEN: Luna llena gigante, murciélagos en vuelo, telarañas y calabazas
+  // 2. HALLOWEEN REFINADO: Luna 3D con cráteres, reja gótica, murciélagos detallados y calabazas 3D
   // =========================================================================
   if (tema === 'halloween') {
     return (
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-[1]">
-        {/* Luna Llena Naranja/Ámbar Gigante arriba a la derecha */}
+        {/* Resplandor atmosférico violeta y naranja */}
         <div
-          className="absolute top-12 right-20 w-56 h-56 rounded-full opacity-85"
-          style={{
-            background: 'radial-gradient(circle at 35% 35%, #fef08a 0%, #fb923c 55%, #ea580c 90%, transparent 100%)',
-            boxShadow: '0 0 80px rgba(251, 146, 60, 0.85)'
-          }}
+          className="absolute top-6 right-12 w-72 h-72 rounded-full opacity-55"
+          style={{ background: 'radial-gradient(circle, #fde047 0%, #ea580c 48%, transparent 72%)' }}
         />
 
         <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
-          {/* Telaraña Esquina Superior Izquierda (Bien visible) */}
-          <g stroke="#fed7aa" strokeWidth="3" fill="none" opacity="0.75">
-            <line x1="0" y1="0" x2="290" y2="15" />
-            <line x1="0" y1="0" x2="260" y2="120" />
-            <line x1="0" y1="0" x2="195" y2="210" />
-            <line x1="0" y1="0" x2="95" y2="265" />
-            <line x1="0" y1="0" x2="10" y2="290" />
-            <path d="M 90,5 Q 80,45 45,82 Q 20,90 4,95" />
-            <path d="M 175,9 Q 150,82 115,125 Q 65,155 6,178" />
-            <path d="M 255,13 Q 220,115 168,180 Q 95,225 8,255" />
+          <defs>
+            <radialGradient id="harvestMoon" cx="38%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fef9c3" />
+              <stop offset="45%" stopColor="#facc15" />
+              <stop offset="85%" stopColor="#ea580c" />
+              <stop offset="100%" stopColor="#9a3412" />
+            </radialGradient>
+          </defs>
+
+          {/* Luna Llena 3D con cráteres sutiles */}
+          <circle cx="1135" cy="128" r="78" fill="url(#harvestMoon)" stroke="#fef08a" strokeWidth="3" />
+          <circle cx="1110" cy="102" r="14" fill="rgba(154, 52, 18, 0.22)" />
+          <circle cx="1162" cy="142" r="19" fill="rgba(154, 52, 18, 0.2)" />
+          <circle cx="1122" cy="162" r="9" fill="rgba(154, 52, 18, 0.18)" />
+
+          {/* Telaraña Radial Esquina Superior Izquierda */}
+          <g stroke="#fed7aa" strokeWidth="2.8" fill="none" opacity="0.82">
+            <line x1="0" y1="0" x2="310" y2="12" />
+            <line x1="0" y1="0" x2="275" y2="115" />
+            <line x1="0" y1="0" x2="205" y2="205" />
+            <line x1="0" y1="0" x2="105" y2="265" />
+            <line x1="0" y1="0" x2="12" y2="295" />
+            <path d="M 85,4 Q 72,42 48,68 Q 22,82 3,90" />
+            <path d="M 165,7 Q 142,74 112,115 Q 64,148 6,168" />
+            <path d="M 248,10 Q 214,104 168,168 Q 92,216 9,246" />
           </g>
 
-          {/* Araña colgando con vaivén */}
+          {/* Araña 3D colgando con brillo y patas articuladas */}
           <g className="animate-ornament-sway">
-            <line x1="92" y1="0" x2="92" y2="195" stroke="#fdba74" strokeWidth="2.5" />
-            <circle cx="92" cy="208" r="14" fill="#09090b" stroke="#fb923c" strokeWidth="2.5" />
-            <circle cx="87" cy="205" r="3" fill="#fde047" />
-            <circle cx="97" cy="205" r="3" fill="#fde047" />
-            <path d="M 78,202 L 62,192 M 78,208 L 60,208 M 78,214 L 64,224" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" />
-            <path d="M 106,202 L 122,192 M 106,208 L 124,208 M 106,214 L 120,224" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" />
+            <line x1="96" y1="0" x2="96" y2="196" stroke="#fde047" strokeWidth="2.5" />
+            <ellipse cx="96" cy="206" rx="13" ry="10" fill="#18181b" stroke="#fb923c" strokeWidth="2" />
+            <circle cx="96" cy="222" r="16" fill="#09090b" stroke="#fb923c" strokeWidth="2.5" />
+            <circle cx="90" cy="220" r="3.5" fill="#fde047" />
+            <circle cx="102" cy="220" r="3.5" fill="#fde047" />
+            {/* Patas articuladas */}
+            <path d="M 82,212 L 62,198 L 52,212" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 80,220 L 58,216 L 48,232" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 82,228 L 64,236 L 56,252" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 110,212 L 130,198 L 140,212" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 112,220 L 134,216 L 144,232" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M 110,228 L 128,236 L 136,252" fill="none" stroke="#fb923c" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </g>
 
-          {/* Murciélagos Volando frente a la Luna */}
-          <g className="animate-bat-float" fill="#09090b" stroke="#fde047" strokeWidth="2">
-            {/* Murciélago 1 */}
-            <path d="M 1030,155 C 1010,125 975,130 960,158 C 985,152 1005,162 1015,176 C 1025,168 1035,168 1045,176 C 1055,162 1075,152 1100,158 C 1085,130 1050,125 1030,155 Z" />
-            {/* Murciélago 2 */}
-            <path
-              transform="translate(-820, 70) scale(0.85)"
-              d="M 1030,155 C 1010,125 975,130 960,158 C 985,152 1005,162 1015,176 C 1025,168 1035,168 1045,176 C 1055,162 1075,152 1100,158 C 1085,130 1050,125 1030,155 Z"
-            />
+          {/* Bandada de Murciélagos con orejas y alas festoneadas */}
+          <g className="animate-bat-float">
+            <g transform="translate(1015, 95) scale(1.05)">
+              <path
+                d="M 60,26 L 54,14 L 49,24 C 32,8 8,14 0,36 C 18,30 30,36 38,48 C 46,40 54,40 60,46 C 66,40 74,40 82,48 C 90,36 102,30 120,36 C 112,14 88,8 71,24 L 66,14 Z"
+                fill="#09090b"
+                stroke="#fde047"
+                strokeWidth="2"
+              />
+              <circle cx="56" cy="28" r="2.2" fill="#fde047" />
+              <circle cx="64" cy="28" r="2.2" fill="#fde047" />
+            </g>
+            <g transform="translate(1095, 165) scale(0.72) rotate(12)">
+              <path
+                d="M 60,26 L 54,14 L 49,24 C 32,8 8,14 0,36 C 18,30 30,36 38,48 C 46,40 54,40 60,46 C 66,40 74,40 82,48 C 90,36 102,30 120,36 C 112,14 88,8 71,24 L 66,14 Z"
+                fill="#18181b"
+                stroke="#fb923c"
+                strokeWidth="2"
+              />
+            </g>
+            <g transform="translate(185, 118) scale(0.78) rotate(-10)">
+              <path
+                d="M 60,26 L 54,14 L 49,24 C 32,8 8,14 0,36 C 18,30 30,36 38,48 C 46,40 54,40 60,46 C 66,40 74,40 82,48 C 90,36 102,30 120,36 C 112,14 88,8 71,24 L 66,14 Z"
+                fill="#09090b"
+                stroke="#fb923c"
+                strokeWidth="2"
+              />
+            </g>
           </g>
 
-          {/* Silueta de colina nocturna en la base */}
-          <path d="M 0,655 Q 240,605 520,655 T 1280,645 L 1280,720 L 0,720 Z" fill="#090414" opacity="0.85" />
-
-          {/* Calabaza Iluminada Jack-o'-Lantern Izquierda */}
-          <g transform="translate(28, 495)">
-            <path d="M 72,18 Q 78,-4 94,4" fill="none" stroke="#15803d" strokeWidth="10" strokeLinecap="round" />
-            <ellipse cx="48" cy="82" rx="38" ry="52" fill="#ea580c" stroke="#7c2d12" strokeWidth="4" />
-            <ellipse cx="102" cy="82" rx="38" ry="52" fill="#ea580c" stroke="#7c2d12" strokeWidth="4" />
-            <ellipse cx="75" cy="84" rx="44" ry="56" fill="#f97316" stroke="#fde047" strokeWidth="3" />
-            {/* Ojos y sonrisa encendidos en amarillo brillante */}
-            <polygon points="50,68 65,48 72,70" fill="#fef08a" />
-            <polygon points="100,68 85,48 78,70" fill="#fef08a" />
-            <polygon points="75,74 69,84 81,84" fill="#fef08a" />
-            <path
-              d="M 44,96 L 56,108 L 66,98 L 75,110 L 84,98 L 94,108 L 106,96 Q 75,128 44,96 Z"
-              fill="#fef08a"
-            />
+          {/* Colina nocturna y reja gótica en las esquinas inferiores */}
+          <path d="M 0,648 Q 240,602 520,652 T 1280,642 L 1280,720 L 0,720 Z" fill="#090312" opacity="0.92" />
+          <g stroke="#2e1065" strokeWidth="4" fill="#090312">
+            <line x1="215" y1="590" x2="215" y2="655" />
+            <line x1="238" y1="582" x2="238" y2="655" />
+            <line x1="261" y1="590" x2="261" y2="655" />
+            <line x1="205" y1="608" x2="270" y2="608" />
           </g>
 
-          {/* Calabaza Iluminada Derecha */}
-          <g transform="translate(1105, 505) scale(0.92)">
-            <path d="M 72,18 Q 78,-4 94,4" fill="none" stroke="#15803d" strokeWidth="10" strokeLinecap="round" />
-            <ellipse cx="48" cy="82" rx="38" ry="52" fill="#ea580c" stroke="#7c2d12" strokeWidth="4" />
-            <ellipse cx="102" cy="82" rx="38" ry="52" fill="#ea580c" stroke="#7c2d12" strokeWidth="4" />
-            <ellipse cx="75" cy="84" rx="44" ry="56" fill="#f97316" stroke="#fde047" strokeWidth="3" />
-            <polygon points="50,68 65,48 72,70" fill="#fef08a" />
-            <polygon points="100,68 85,48 78,70" fill="#fef08a" />
-            <path
-              d="M 44,96 L 58,110 L 75,98 L 92,110 L 106,96 Q 75,126 44,96 Z"
-              fill="#fef08a"
-            />
-          </g>
+          {/* Dúo de Calabazas 3D Esculpidas Izquierda y Derecha */}
+          <SculptedHalloweenPumpkin uid="hwLeftBig" x={12} y={482} scale={1.04} />
+          <SculptedHalloweenPumpkin uid="hwLeftMini" x={152} y={548} scale={0.62} flip={true} />
+          <SculptedHalloweenPumpkin uid="hwRightBig" x={1268} y={486} scale={1.0} flip={true} />
         </svg>
       </div>
     );
@@ -879,34 +1059,127 @@ function SeasonalScenography({ tema }) {
   }
 
   // =========================================================================
-  // 5. DÍA ESPECIAL / REGALOS: Lluvia de Confeti, Estrellas y Moños de Regalo
+  // 4B. CYBER WEEK URUGUAY: Grilla láser 3D en perspectiva, circuitos neón e insignias Cyber
+  // =========================================================================
+  if (tema === 'cyberweek') {
+    return (
+      <div className="absolute inset-0 pointer-events-none overflow-hidden z-[1]">
+        {/* Halos neón cian y magenta */}
+        <div
+          className="absolute -top-16 left-1/4 w-[65vh] h-[65vh] rounded-full opacity-40"
+          style={{ background: 'radial-gradient(circle, #06b6d4 0%, transparent 68%)' }}
+        />
+        <div
+          className="absolute -bottom-20 right-1/4 w-[65vh] h-[65vh] rounded-full opacity-40"
+          style={{ background: 'radial-gradient(circle, #d946ef 0%, transparent 68%)' }}
+        />
+
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
+          {/* Piso de grilla Cyber en perspectiva 3D */}
+          <g stroke="#22d3ee" strokeWidth="1.8" opacity="0.42">
+            <line x1="0" y1="535" x2="1280" y2="535" />
+            <line x1="0" y1="565" x2="1280" y2="565" />
+            <line x1="0" y1="602" x2="1280" y2="602" />
+            <line x1="0" y1="648" x2="1280" y2="648" />
+            <line x1="640" y1="490" x2="-120" y2="720" />
+            <line x1="640" y1="490" x2="180" y2="720" />
+            <line x1="640" y1="490" x2="430" y2="720" />
+            <line x1="640" y1="490" x2="640" y2="720" />
+            <line x1="640" y1="490" x2="850" y2="720" />
+            <line x1="640" y1="490" x2="1100" y2="720" />
+            <line x1="640" y1="490" x2="1400" y2="720" />
+          </g>
+
+          {/* Trazas de circuito tecnológico en los márgenes */}
+          <g stroke="#38bdf8" strokeWidth="3" fill="none" opacity="0.75">
+            <polyline points="0,120 75,120 110,155 180,155" />
+            <circle cx="184" cy="155" r="6" fill="#fde047" />
+            <polyline points="0,245 55,245 85,215 135,215" />
+            <circle cx="139" cy="215" r="5" fill="#22d3ee" />
+
+            <polyline points="1280,135 1195,135 1160,170 1095,170" />
+            <circle cx="1091" cy="170" r="6" fill="#fde047" />
+            <polyline points="1280,260 1215,260 1185,230 1135,230" />
+            <circle cx="1131" cy="230" r="5" fill="#f472b6" />
+          </g>
+
+          {/* Escuadras HUD Neón */}
+          <path d="M 18,48 L 18,16 L 58,16" fill="none" stroke="#22d3ee" strokeWidth="5" strokeLinecap="round" />
+          <path d="M 1262,48 L 1262,16 L 1222,16" fill="none" stroke="#fde047" strokeWidth="5" strokeLinecap="round" />
+
+          {/* Insignia 3D Cyber Week Izquierda */}
+          <g transform="translate(26, 330) rotate(-6)" className="animate-float-price">
+            <rect x="0" y="0" width="154" height="106" rx="20" fill="#020617" stroke="#22d3ee" strokeWidth="4" />
+            <rect x="8" y="8" width="138" height="90" rx="14" fill="none" stroke="#d946ef" strokeWidth="2" />
+            <text x="77" y="42" textAnchor="middle" fill="#22d3ee" fontSize="22" fontWeight="900">CYBER</text>
+            <text x="77" y="74" textAnchor="middle" fill="#fde047" fontSize="30" fontWeight="900">WEEK</text>
+            <text x="77" y="92" textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="800" letterSpacing="2">URUGUAY</text>
+          </g>
+
+          {/* Rayo / Badge Descuento Online & Local Derecha */}
+          <g transform="translate(1095, 340) rotate(6)" className="animate-float-price">
+            <rect x="0" y="0" width="156" height="98" rx="20" fill="#fde047" stroke="#ffffff" strokeWidth="4" />
+            <text x="78" y="42" textAnchor="middle" fill="#020617" fontSize="20" fontWeight="900">⚡ OFERTA</text>
+            <text x="78" y="74" textAnchor="middle" fill="#be185d" fontSize="28" fontWeight="900">CYBER</text>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 5. DÍA ESPECIAL / REGALOS REFINADO: Banderines de gala, Globos 3D de helio y Cajas de Lujo
   // =========================================================================
   if (tema === 'especial') {
     return (
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-[1]">
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90vh] h-[90vh] rounded-full opacity-30"
+          style={{ background: 'radial-gradient(circle, #fbcfe8 0%, transparent 68%)' }}
+        />
+
         <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
-          {/* Serpentinas y Confeti de fiesta bien notorios */}
-          <g className="animate-snow-1">
-            <rect x="70" y="90" width="18" height="8" rx="3" fill="#fde047" transform="rotate(25 70 90)" />
-            <rect x="190" y="160" width="18" height="8" rx="3" fill="#38bdf8" transform="rotate(-35 190 160)" />
-            <circle cx="120" cy="240" r="8" fill="#ffffff" />
-            <rect x="1110" y="110" width="20" height="8" rx="3" fill="#fde047" transform="rotate(-20 1110 110)" />
-            <rect x="1195" y="210" width="18" height="8" rx="3" fill="#4ade80" transform="rotate(40 1195 210)" />
-            <circle cx="1060" cy="180" r="7" fill="#fbcfe8" />
+          {/* Banderines festivos dorados y rosas en las esquinas superiores */}
+          <g>
+            <path d="M -10,8 Q 150,75 330,6" fill="none" stroke="#fde047" strokeWidth="3.5" />
+            <polygon points="35,24 68,34 46,66" fill="#fde047" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="95,38 130,43 108,76" fill="#f472b6" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="158,44 192,42 174,76" fill="#fde047" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="222,38 255,28 242,64" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.5" />
+
+            <path d="M 950,6 Q 1130,75 1290,8" fill="none" stroke="#fde047" strokeWidth="3.5" />
+            <polygon points="1025,28 1058,38 1038,64" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="1088,42 1122,44 1106,76" fill="#fde047" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="1150,43 1185,38 1172,76" fill="#f472b6" stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="1212,34 1245,24 1234,66" fill="#fde047" stroke="#ffffff" strokeWidth="1.5" />
           </g>
-          <g className="animate-twinkle" fill="#fde047" fontSize="44" fontWeight="900">
-            <text x="55" y="190">✦</text>
-            <text x="1185" y="175">✦</text>
-            <text x="95" y="450">★</text>
-            <text x="1155" y="430">★</text>
+
+          {/* Ramilletes de Globos 3D con brillo especular */}
+          <FestiveBalloonCluster uid="espBalL" x={18} y={145} scale={1.02} />
+          <FestiveBalloonCluster uid="espBalR" x={1125} y={145} scale={1.02} />
+
+          {/* Lluvia de Confeti y Estrellas Destellantes */}
+          <g className="animate-snow-1">
+            <rect x="165" y="95" width="18" height="8" rx="3" fill="#fde047" transform="rotate(25 165 95)" />
+            <rect x="230" y="180" width="18" height="8" rx="3" fill="#38bdf8" transform="rotate(-35 230 180)" />
+            <circle cx="195" cy="260" r="7" fill="#ffffff" />
+            <rect x="1065" y="105" width="20" height="8" rx="3" fill="#fde047" transform="rotate(-20 1065 105)" />
+            <rect x="1030" y="215" width="18" height="8" rx="3" fill="#4ade80" transform="rotate(40 1030 215)" />
+            <circle cx="1090" cy="270" r="7" fill="#fbcfe8" />
+          </g>
+          <g className="animate-twinkle" fill="#fde047" fontSize="38" fontWeight="900">
+            <text x="175" y="385">✦</text>
+            <text x="1075" y="385">✦</text>
+            <text x="55" y="455">★</text>
+            <text x="1195" y="455">★</text>
           </g>
 
           {/* Cajas de Regalo 3D de Lujo en Ambas Esquinas Inferiores */}
           <LuxuryGiftBox
             uid="espLeftBig"
-            x={24}
-            y={494}
-            scale={1.05}
+            x={20}
+            y={492}
+            scale={1.06}
             rotate={-3}
             boxTop="#fde047"
             boxBottom="#ca8a04"
@@ -929,9 +1202,9 @@ function SeasonalScenography({ tema }) {
 
           <LuxuryGiftBox
             uid="espRightBig"
-            x={1126}
+            x={1128}
             y={492}
-            scale={1.05}
+            scale={1.06}
             rotate={3}
             boxTop="#ec4899"
             boxBottom="#831843"
@@ -941,9 +1214,9 @@ function SeasonalScenography({ tema }) {
           />
           <LuxuryGiftBox
             uid="espRightSmall"
-            x={1056}
+            x={1054}
             y={550}
-            scale={0.7}
+            scale={0.72}
             rotate={-5}
             boxTop="#fef08a"
             boxBottom="#ca8a04"

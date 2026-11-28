@@ -33,11 +33,18 @@ import {
   Upload,
   HardDrive,
   CheckCircle2,
-  Smartphone
+  Smartphone,
+  CreditCard
 } from 'lucide-react';
 import { syncWithLaBancaClient } from '../utils/labancaClient';
 import { PromoLivePreview } from './common/PromoLivePreview';
 import { PROMO_THEMES, PROMO_MODELS, QUICK_TEMPLATES } from './slides/PromoSlide';
+import {
+  DEFAULT_MEDIOS_PAGO,
+  PAYMENT_THEMES,
+  PAYMENT_METHODS_CATALOG,
+  PaymentLivePreview
+} from './slides/PaymentMethodsSlide';
 import {
   DEFAULT_STORE_SLUG,
   DEFAULT_STORE_NAME,
@@ -91,7 +98,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   const [activeTab, setActiveTab] = useState(() => (isBelvedere ? 'quinielaVesp' : 'kiosko'));
 
   useEffect(() => {
-    if (isComercio && !['kiosko', 'config'].includes(activeTab)) {
+    if (isComercio && !['kiosko', 'pagos', 'config'].includes(activeTab)) {
       setActiveTab('kiosko');
     }
   }, [isComercio, activeTab]);
@@ -275,7 +282,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     let baseData = data;
     if (customData && typeof customData === 'object') {
       const isEvent = 'nativeEvent' in customData || 'target' in customData || '_reactName' in customData || typeof customData.preventDefault === 'function';
-      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.rotationSeconds || customData.nombreComercio)) {
+      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.mediosPago || customData.rotationSeconds || customData.nombreComercio)) {
         baseData = customData;
       }
     }
@@ -978,6 +985,20 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                       #{i + 1} {(p.titulo || 'Anuncio').slice(0, 22)}
                     </button>
                   ))}
+                {data.mediosPago?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendTvControl(
+                        'goto',
+                        (data.promociones || []).filter((p) => p && p.active !== false).length
+                      )
+                    }
+                    className="px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 active:bg-sky-500 active:text-black text-xs font-black text-sky-300 rounded-lg whitespace-nowrap border border-sky-400/50 shadow-sm transition"
+                  >
+                    💳 Medios de Pago
+                  </button>
+                )}
                 {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && (
                   <span className="text-xs text-gray-500 italic">Creá una oferta abajo para saltar directo desde acá.</span>
                 )}
@@ -1141,6 +1162,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           {(isComercio
             ? [
                 { id: 'kiosko', label: `📢 Publicidad • ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'pagos', label: '💳 Medios de Pago', color: 'border-sky-500 text-sky-400' },
                 { id: 'config', label: '⚙️ Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
               ]
             : [
@@ -1150,6 +1172,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
                 { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
                 { id: 'kiosko', label: `🛍️ ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'pagos', label: '💳 Medios de Pago', color: 'border-sky-500 text-sky-400' },
                 { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
               ]
           ).map((tab) => (
@@ -1968,6 +1991,203 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             )}
           </div>
         )}
+
+        {/* TAB MEDIOS DE PAGO PERSONALIZABLE (Mercado Pago, Débito, OCA, Visa, Mastercard, BROU, etc.) */}
+        {activeTab === 'pagos' && (() => {
+          const mediosCfg = {
+            ...DEFAULT_MEDIOS_PAGO,
+            ...(data.mediosPago || {}),
+            metodos: {
+              ...DEFAULT_MEDIOS_PAGO.metodos,
+              ...(data.mediosPago?.metodos || {})
+            }
+          };
+
+          const updateMedios = (patch) => {
+            const next = {
+              ...mediosCfg,
+              ...patch,
+              metodos: {
+                ...mediosCfg.metodos,
+                ...(patch.metodos || {})
+              }
+            };
+            const updatedData = { ...data, mediosPago: next };
+            setData(updatedData);
+            return updatedData;
+          };
+
+          return (
+            <div className="bg-gray-900 border border-sky-800/50 rounded-2xl p-4 sm:p-5 flex flex-col gap-5 shadow-xl">
+              {/* Header + Interruptor Principal */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3.5">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-sky-400 uppercase tracking-wide flex items-center gap-2">
+                    <CreditCard className="w-5 h-5 text-sky-400" />
+                    Pantalla de Medios de Pago
+                  </h2>
+                  <p className="text-xs text-gray-400">
+                    Mostrá en el TV las tarjetas, débito y Mercado Pago que acepta {storeName}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = updateMedios({ enabled: !mediosCfg.enabled });
+                    await handleSave(updated);
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg border flex items-center gap-2 ${
+                    mediosCfg.enabled
+                      ? 'bg-emerald-500 text-black border-emerald-300'
+                      : 'bg-gray-800 text-gray-300 border-gray-700 hover:bg-gray-700'
+                  }`}
+                >
+                  <span>{mediosCfg.enabled ? '🟢 Activa en el TV' : '⚪ Desactivada (Tocar para Activar)'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Vista Previa 16:9 en Vivo */}
+                <div className="lg:col-span-6 lg:order-2 lg:sticky lg:top-20 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-sky-300 uppercase tracking-wider">
+                      Vista Previa en Vivo del TV (16:9)
+                    </span>
+                    <span className="text-[10px] font-mono text-gray-400">Logos Vectoriales HD</span>
+                  </div>
+                  <PaymentLivePreview mediosPago={mediosCfg} storeName={storeName} />
+                </div>
+
+                {/* Controles de Personalización */}
+                <div className="lg:col-span-6 lg:order-1 flex flex-col gap-4">
+                  {/* Destacar Banner Mercado Pago */}
+                  <div
+                    onClick={() => updateMedios({ destacarMercadoPago: !mediosCfg.destacarMercadoPago })}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-center justify-between gap-3 ${
+                      mediosCfg.destacarMercadoPago
+                        ? 'bg-sky-950/60 border-sky-400 shadow-md'
+                        : 'bg-gray-950/60 border-gray-800 opacity-75'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-xs sm:text-sm font-black text-white block">
+                        💙 Destacar Banner Gigante de Mercado Pago (QR & Sin Contacto)
+                      </span>
+                      <span className="text-[11px] text-gray-300">
+                        Ideal para incentivar pagos rápidos escaneando QR en mostrador
+                      </span>
+                    </div>
+                    <div className={`w-10 h-6 rounded-full p-0.5 transition flex-shrink-0 ${mediosCfg.destacarMercadoPago ? 'bg-sky-400' : 'bg-gray-700'}`}>
+                      <div className={`w-5 h-5 rounded-full bg-white transition transform ${mediosCfg.destacarMercadoPago ? 'translate-x-4' : 'translate-x-0'}`} />
+                    </div>
+                  </div>
+
+                  {/* Selección de Logos / Empresas Aceptadas */}
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-black text-yellow-400 uppercase tracking-wider">
+                      Seleccioná los Medios y Tarjetas que Aceptás:
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {PAYMENT_METHODS_CATALOG.map((item) => {
+                        const checked = Boolean(mediosCfg.metodos[item.id]);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() =>
+                              updateMedios({
+                                metodos: { [item.id]: !checked }
+                              })
+                            }
+                            className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${
+                              checked
+                                ? 'bg-sky-950/50 border-sky-400 text-white shadow'
+                                : 'bg-gray-950/50 border-gray-800 text-gray-400 hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-extrabold block truncate">{item.label}</span>
+                              <span className="text-[10px] text-sky-300/80 block">{item.badge}</span>
+                            </div>
+                            <div
+                              className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 ${
+                                checked ? 'bg-sky-400 text-black' : 'bg-gray-800'
+                              }`}
+                            >
+                              {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tema de Color */}
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                      Estilo Visual del Fondo
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {PAYMENT_THEMES.map((th) => {
+                        const isSel = mediosCfg.tema === th.id;
+                        return (
+                          <button
+                            key={th.id}
+                            type="button"
+                            onClick={() => updateMedios({ tema: th.id })}
+                            className={`py-2 px-3 rounded-xl border-2 text-xs font-black text-white bg-gradient-to-r ${th.gradient} ${
+                              isSel ? 'border-yellow-400 scale-[1.02] shadow-lg' : 'border-white/20 opacity-75'
+                            }`}
+                          >
+                            {th.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Textos Personalizables */}
+                  <div className="flex flex-col gap-2.5 bg-gray-950/60 p-3.5 rounded-xl border border-gray-800">
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Título Principal
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.titulo}
+                        onChange={(e) => updateMedios({ titulo: e.target.value })}
+                        className="w-full bg-gray-900 text-white font-bold text-xs sm:text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Subtítulo
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.subtitulo}
+                        onChange={(e) => updateMedios({ subtitulo: e.target.value })}
+                        className="w-full bg-gray-900 text-gray-200 text-xs py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Nota al Pie
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.notaPie}
+                        onChange={(e) => updateMedios({ notaPie: e.target.value })}
+                        className="w-full bg-gray-900 text-yellow-300 text-xs py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* TAB 7: CONFIGURACIÓN / PANTALLAS ACTIVAS */}
         {activeTab === 'config' && (

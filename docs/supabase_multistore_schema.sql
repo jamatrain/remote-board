@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS public.rb_stores (
       "cincoDeOro": true
     }'::jsonb,
     promociones JSONB NOT NULL DEFAULT '[]'::jsonb,
+    medios_pago JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );

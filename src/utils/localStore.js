@@ -191,6 +191,7 @@ export function reconcileData(serverData, localData) {
       quinielaNocturna: pickNewerLotteryGame(serverData.quinielaNocturna, localData.quinielaNocturna),
       tombolaNocturna: pickNewerLotteryGame(serverData.tombolaNocturna, localData.tombolaNocturna),
       promociones: localData.promociones || serverData.promociones || [],
+      mediosPago: localData.mediosPago || serverData.mediosPago || { enabled: false },
       rotationSeconds: localData.rotationSeconds || serverData.rotationSeconds || 60,
       activeScreens: localData.activeScreens || serverData.activeScreens,
       cincoDeOro: pickNewerCincoDeOro(serverData.cincoDeOro, localData.cincoDeOro),
@@ -212,6 +213,7 @@ export function reconcileData(serverData, localData) {
         : Array.isArray(serverData.promociones) && serverData.promociones.length > 0
         ? serverData.promociones
         : localData.promociones || [],
+    mediosPago: serverData.mediosPago || localData.mediosPago || { enabled: false },
     rotationSeconds: serverData.rotationSeconds || localData.rotationSeconds || 60,
     activeScreens: {
       ...localData.activeScreens,

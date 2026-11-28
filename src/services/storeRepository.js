@@ -113,6 +113,26 @@ function createDefaultStoreConfig(
             modelo: 'inclinado'
           }
         ],
+    mediosPago: {
+      enabled: !isBelvedere,
+      titulo: '¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!',
+      subtitulo: 'Pagá cómodo, rápido y sin vueltas en nuestro mostrador',
+      notaPie: 'Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo',
+      tema: 'mercado',
+      destacarMercadoPago: true,
+      metodos: {
+        mercadoPago: true,
+        debito: true,
+        credito: true,
+        visa: true,
+        mastercard: true,
+        oca: true,
+        brou: true,
+        anda: false,
+        cabal: false,
+        efectivo: true
+      }
+    },
     lastCommand: null,
     configUpdatedAt: null,
     createdAt: new Date().toISOString(),
@@ -253,6 +273,9 @@ class StoreRepository {
           ...(legacy.activeScreens || {})
         };
         def.promociones = Array.isArray(legacy.promociones) ? legacy.promociones : [];
+        if (legacy.mediosPago && typeof legacy.mediosPago === 'object') {
+          def.mediosPago = { ...def.mediosPago, ...legacy.mediosPago };
+        }
         def.lastCommand = legacy.lastCommand || null;
         def.configUpdatedAt = legacy.configUpdatedAt || null;
         def.updatedAt = legacy.updatedAt || def.updatedAt;
@@ -366,6 +389,7 @@ class StoreRepository {
               cincoDeOroTema: r.cinco_de_oro_tema || 'blue',
               activeScreens: r.active_screens || {},
               promociones: Array.isArray(r.promociones) ? r.promociones : [],
+              mediosPago: r.medios_pago || null,
               lastCommand: null,
               createdAt: r.created_at,
               updatedAt: r.updated_at
@@ -435,6 +459,7 @@ class StoreRepository {
           cinco_de_oro_tema: store.cincoDeOroTema || 'blue',
           active_screens: store.activeScreens || {},
           promociones: store.promociones || [],
+          medios_pago: store.mediosPago || {},
           updated_at: store.updatedAt || new Date().toISOString()
         })
       });
@@ -688,6 +713,9 @@ class StoreRepository {
         : isPastDue
         ? (store.promociones || []).slice(0, 1)
         : store.promociones || [],
+      mediosPago: isSuspended
+        ? { ...(store.mediosPago || {}), enabled: false }
+        : store.mediosPago || { enabled: false },
       lastCommand: store.lastCommand || null
     };
 
@@ -727,6 +755,16 @@ class StoreRepository {
     }
     if (Array.isArray(payload.promociones)) {
       store.promociones = payload.promociones;
+    }
+    if (payload.mediosPago && typeof payload.mediosPago === 'object') {
+      store.mediosPago = {
+        ...(store.mediosPago || {}),
+        ...payload.mediosPago,
+        metodos: {
+          ...(store.mediosPago?.metodos || {}),
+          ...(payload.mediosPago.metodos || {})
+        }
+      };
     }
     if (payload.cincoDeOro?.tema) {
       store.cincoDeOroTema = payload.cincoDeOro.tema;
