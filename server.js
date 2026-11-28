@@ -345,16 +345,22 @@ app.get('/api/superadmin/stores', verifyMasterAdminMiddleware, (req, res) => {
   res.json({
     success: true,
     supabaseEnabled: storeRepository.isSupabaseEnabled,
+    supabaseLastError: storeRepository.supabaseLastError || null,
     globalDrawsUpdatedAt: storeRepository.getGlobalDraws()?.updatedAt,
     stores
   });
 });
 
-app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, (req, res) => {
+app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, async (req, res) => {
   try {
     const store = storeRepository.createStore(req.body || {});
+    if (storeRepository.isSupabaseEnabled) {
+      await storeRepository._upsertStoreSupabase(store);
+    }
     res.status(201).json({
       success: true,
+      supabaseSynced: !storeRepository.supabaseLastError,
+      supabaseLastError: storeRepository.supabaseLastError || null,
       store: {
         slug: store.slug,
         storeType: store.storeType,
@@ -369,11 +375,19 @@ app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, (req, res) => {
   }
 });
 
-app.patch('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, (req, res) => {
+app.patch('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, async (req, res) => {
   try {
     const updated = storeRepository.updateStoreAdminMeta(req.params.slug, req.body || {});
+    if (storeRepository.isSupabaseEnabled) {
+      await storeRepository._upsertStoreSupabase(updated);
+    }
     broadcastStoreUpdate(updated.slug);
-    res.json({ success: true, store: updated });
+    res.json({
+      success: true,
+      supabaseSynced: !storeRepository.supabaseLastError,
+      supabaseLastError: storeRepository.supabaseLastError || null,
+      store: updated
+    });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
   }

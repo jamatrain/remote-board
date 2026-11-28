@@ -150,8 +150,9 @@ class StoreRepository {
     this.globalDraws = null;
     this.stores = new Map();
     this.tvHeartbeats = new Map(); // Map<slug, ISOString> última vez que el Android TV sincronizó
-    this.supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-    this.supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '';
+    this.supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    this.supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '').trim();
+    this.supabaseLastError = null;
     this._bootstrapFromDisk();
   }
 
@@ -371,11 +372,18 @@ class StoreRepository {
         } else {
           await this._upsertGlobalDrawsSupabase(this.globalDraws);
         }
+      } else {
+        const errBody = await drawsRes.text().catch(() => '');
+        this.supabaseLastError = `rb_global_draws GET HTTP ${drawsRes.status}: ${errBody}`;
+        console.error(`❌ [Supabase] Error leyendo rb_global_draws (HTTP ${drawsRes.status}): ${errBody}`);
       }
 
       if (storesRes.ok) {
         const rows = await storesRes.json();
+        this.supabaseLastError = null;
         if (Array.isArray(rows) && rows.length > 0) {
+          // Supabase es la fuente de verdad: reemplazar lista en memoria para no arrastrar datos viejos de disco
+          this.stores.clear();
           for (const r of rows) {
             const storeObj = {
               slug: r.slug,
@@ -400,19 +408,27 @@ class StoreRepository {
         }
         // Si belvedere no estaba en Supabase todavía, subirlo
         if (!rows?.some(r => r.slug === DEFAULT_STORE_SLUG)) {
+          if (!this.stores.has(DEFAULT_STORE_SLUG)) {
+            this.stores.set(DEFAULT_STORE_SLUG, createDefaultStoreConfig(DEFAULT_STORE_SLUG, DEFAULT_STORE_NAME, DEFAULT_PIN, 'kiosko'));
+          }
           await this._upsertStoreSupabase(this.stores.get(DEFAULT_STORE_SLUG));
         }
+        console.log(`✅ [Supabase Multi-Store] Sincronizados ${rows.length} comercios desde Postgres (total en memoria: ${this.stores.size}).`);
+      } else {
+        const errBody = await storesRes.text().catch(() => '');
+        this.supabaseLastError = `rb_stores GET HTTP ${storesRes.status}: ${errBody}`;
+        console.error(`❌ [Supabase] Error leyendo rb_stores (HTTP ${storesRes.status}): ${errBody}`);
       }
-      console.log(`✅ [Supabase Multi-Store] Sincronizados ${this.stores.size} comercios desde la nube.`);
     } catch (err) {
+      this.supabaseLastError = err.message;
       console.warn(`⚠️ [Supabase Multi-Store] Fallback a disco local (${err.message})`);
     }
   }
 
   async _upsertGlobalDrawsSupabase(draws) {
-    if (!this.isSupabaseEnabled || !draws) return;
+    if (!this.isSupabaseEnabled || !draws) return false;
     try {
-      await fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws`, {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws?on_conflict=id`, {
         method: 'POST',
         headers: {
           apikey: this.supabaseKey,
@@ -431,15 +447,24 @@ class StoreRepository {
           updated_at: draws.updatedAt || new Date().toISOString()
         })
       });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        this.supabaseLastError = `rb_global_draws UPSERT HTTP ${res.status}: ${errText}`;
+        console.error(`❌ [Supabase] Error guardando rb_global_draws (HTTP ${res.status}): ${errText}`);
+        return false;
+      }
+      return true;
     } catch (err) {
+      this.supabaseLastError = err.message;
       console.warn('⚠️ [Supabase] Error guardando rb_global_draws:', err.message);
+      return false;
     }
   }
 
   async _upsertStoreSupabase(store) {
-    if (!this.isSupabaseEnabled || !store) return;
+    if (!this.isSupabaseEnabled || !store) return false;
     try {
-      await fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
         method: 'POST',
         headers: {
           apikey: this.supabaseKey,
@@ -463,8 +488,18 @@ class StoreRepository {
           updated_at: store.updatedAt || new Date().toISOString()
         })
       });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        this.supabaseLastError = `rb_stores UPSERT '${store.slug}' HTTP ${res.status}: ${errText}`;
+        console.error(`❌ [Supabase] Error guardando comercio '${store.slug}' (HTTP ${res.status}): ${errText}`);
+        return false;
+      }
+      this.supabaseLastError = null;
+      return true;
     } catch (err) {
+      this.supabaseLastError = err.message;
       console.warn(`⚠️ [Supabase] Error guardando comercio ${store.slug}:`, err.message);
+      return false;
     }
   }
 

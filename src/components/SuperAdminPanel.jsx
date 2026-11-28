@@ -32,6 +32,7 @@ export function SuperAdminPanel() {
 
   const [stores, setStores] = useState([]);
   const [supabaseEnabled, setSupabaseEnabled] = useState(false);
+  const [supabaseLastError, setSupabaseLastError] = useState(null);
   const [globalDrawsUpdatedAt, setGlobalDrawsUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -60,6 +61,7 @@ export function SuperAdminPanel() {
       if (json.success) {
         setStores(json.stores || []);
         setSupabaseEnabled(Boolean(json.supabaseEnabled));
+        setSupabaseLastError(json.supabaseLastError || null);
         setGlobalDrawsUpdatedAt(json.globalDrawsUpdatedAt);
         setAuthenticated(true);
         setAuthError('');
@@ -236,6 +238,17 @@ export function SuperAdminPanel() {
             Actualizar
           </button>
         </header>
+
+        {supabaseLastError && (
+          <div className="bg-red-950/80 border-2 border-red-500/60 rounded-2xl p-4 text-xs text-red-200 flex flex-col gap-1 shadow-lg">
+            <span className="font-black text-red-300 uppercase tracking-wider">
+              ⚠️ Error de persistencia en Supabase (los cambios podrían no guardarse tras un redeploy)
+            </span>
+            <code className="text-[11px] font-mono text-red-100 break-all bg-black/40 p-2 rounded-lg">
+              {supabaseLastError}
+            </code>
+          </div>
+        )}
 
         {/* KPIs responsivos */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">

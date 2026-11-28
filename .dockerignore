@@ -5,3 +5,5 @@ dist
 *.log
 .DS_Store
 docs
+data/stores
+data/global-draws.json
