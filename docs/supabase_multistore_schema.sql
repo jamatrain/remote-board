@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS public.rb_global_draws (
 CREATE TABLE IF NOT EXISTS public.rb_stores (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     slug VARCHAR(64) UNIQUE NOT NULL,
+    store_type VARCHAR(24) NOT NULL DEFAULT 'comercio'
+        CHECK (store_type IN ('kiosko', 'comercio')),
     nombre_comercio VARCHAR(120) NOT NULL,
     pin_hash VARCHAR(64) NOT NULL,
     plan_status VARCHAR(24) NOT NULL DEFAULT 'active'

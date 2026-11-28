@@ -228,13 +228,16 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
   const storeName =
     data?.nombreComercio ||
     (storeSlug === DEFAULT_STORE_SLUG ? DEFAULT_STORE_NAME : storeSlug.replace(/-/g, ' ').toUpperCase());
+  const storeType =
+    data?.storeType || (storeSlug === DEFAULT_STORE_SLUG ? 'kiosko' : 'comercio');
+  const isKioskoMode = storeType === 'kiosko';
 
   const slides = [];
   if (data) {
-    const active = data.activeScreens || {};
+    const active = isKioskoMode ? (data.activeScreens || {}) : {};
     const fecha = data.fechaGeneral || '';
 
-    if (active.quinielaVespertina !== false) {
+    if (isKioskoMode && active.quinielaVespertina !== false) {
       slides.push({
         id: 'quinielaVespertina',
         title: 'Quiniela Vespertina',
@@ -249,7 +252,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       });
     }
 
-    if (active.tombolaVespertina !== false) {
+    if (isKioskoMode && active.tombolaVespertina !== false) {
       slides.push({
         id: 'tombolaVespertina',
         title: 'Tómbola Vespertina',
@@ -264,7 +267,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       });
     }
 
-    if (active.quinielaNocturna !== false) {
+    if (isKioskoMode && active.quinielaNocturna !== false) {
       slides.push({
         id: 'quinielaNocturna',
         title: 'Quiniela Nocturna',
@@ -279,7 +282,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       });
     }
 
-    if (active.tombolaNocturna !== false) {
+    if (isKioskoMode && active.tombolaNocturna !== false) {
       slides.push({
         id: 'tombolaNocturna',
         title: 'Tómbola Nocturna',
@@ -294,7 +297,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       });
     }
 
-    if (active.cincoDeOroSorteo !== false) {
+    if (isKioskoMode && active.cincoDeOroSorteo !== false) {
       slides.push({
         id: 'cincoDeOroSorteo',
         title: 'Sorteo 5 de Oro',
@@ -317,7 +320,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
       });
     }
 
-    if (active.cincoDeOro !== false) {
+    if (isKioskoMode && active.cincoDeOro !== false) {
       const cOroTema = data.cincoDeOro?.tema || 'blue';
       slides.push({
         id: `cincoDeOro-${cOroTema}`,
@@ -341,7 +344,7 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
           slides.push({
             id: promo.id || `promo-${idx}`,
             title: `${storeName}: ${promo.titulo || 'Oferta'}`,
-            component: <PromoSlide promo={promo} storeName={storeName} />
+            component: <PromoSlide promo={promo} storeName={storeName} storeType={storeType} />
           });
         }
       });

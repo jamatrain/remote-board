@@ -10,7 +10,9 @@ import {
   Trash2,
   Key,
   ExternalLink,
-  Lock
+  Lock,
+  Megaphone,
+  Dices
 } from 'lucide-react';
 import { normalizeStoreSlug, getStoreTvPath, getStoreAdminPath } from '../utils/storeContext';
 
@@ -37,6 +39,7 @@ export function SuperAdminPanel() {
   const [newNombre, setNewNombre] = useState('');
   const [newSlug, setNewSlug] = useState('');
   const [newPin, setNewPin] = useState('1234');
+  const [newStoreType, setNewStoreType] = useState('comercio');
   const [newPlanStatus, setNewPlanStatus] = useState('active');
   const [creating, setCreating] = useState(false);
 
@@ -98,6 +101,7 @@ export function SuperAdminPanel() {
           nombreComercio: newNombre.trim(),
           slug: finalSlug,
           pin: newPin,
+          storeType: newStoreType,
           planStatus: newPlanStatus
         })
       });
@@ -109,6 +113,7 @@ export function SuperAdminPanel() {
       setNewNombre('');
       setNewSlug('');
       setNewPin('1234');
+      setNewStoreType('comercio');
       await fetchStores(masterKey);
     } catch (err) {
       alert('Error de red: ' + err.message);
@@ -117,7 +122,7 @@ export function SuperAdminPanel() {
     }
   };
 
-  const handleChangePlan = async (slug, planStatus) => {
+  const handlePatchStore = async (slug, patch) => {
     try {
       await fetch(`/api/superadmin/stores/${encodeURIComponent(slug)}`, {
         method: 'PATCH',
@@ -125,11 +130,11 @@ export function SuperAdminPanel() {
           'Content-Type': 'application/json',
           'x-master-key': masterKey
         },
-        body: JSON.stringify({ planStatus })
+        body: JSON.stringify(patch)
       });
       await fetchStores(masterKey);
     } catch (err) {
-      alert('Error actualizando estado: ' + err.message);
+      alert('Error actualizando comercio: ' + err.message);
     }
   };
 
@@ -141,14 +146,7 @@ export function SuperAdminPanel() {
       alert('El PIN debe tener exactamente 4 números.');
       return;
     }
-    await fetch(`/api/superadmin/stores/${encodeURIComponent(slug)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-master-key': masterKey
-      },
-      body: JSON.stringify({ resetPin: clean })
-    });
+    await handlePatchStore(slug, { resetPin: clean });
     alert(`PIN de ${nombre} restablecido a ${clean}`);
   };
 
@@ -177,14 +175,14 @@ export function SuperAdminPanel() {
       <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4 text-white">
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-sm bg-gray-900 border-2 border-emerald-500/70 rounded-3xl p-7 flex flex-col gap-4 shadow-2xl text-center"
+          className="w-full max-w-sm bg-gray-900 border-2 border-emerald-500/70 rounded-3xl p-6 sm:p-8 flex flex-col gap-4 shadow-2xl text-center"
         >
           <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-black flex items-center justify-center mx-auto shadow-lg">
             <Lock className="w-7 h-7" />
           </div>
           <div>
             <h1 className="text-lg font-black uppercase tracking-wider">Consola SaaS Montevideo</h1>
-            <p className="text-xs text-gray-400 mt-1">Gestión Multi-Comercio Remote Board</p>
+            <p className="text-xs text-gray-400 mt-1">Gestión de Comercios y Cartelería Digital</p>
           </div>
           <input
             type="password"
@@ -207,23 +205,24 @@ export function SuperAdminPanel() {
   }
 
   const activePaidCount = stores.filter((s) => s.slug !== 'belvedere' && s.planStatus === 'active').length;
+  const comerciosOnlyCount = stores.filter((s) => s.storeType === 'comercio').length;
   const totalConnectedTvs = stores.reduce((acc, s) => acc + (s.connectedTvs || 0), 0);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 p-4 sm:p-6">
-      <div className="max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="min-h-screen bg-gray-950 text-gray-100 p-3 sm:p-6">
+      <div className="max-w-5xl mx-auto flex flex-col gap-5 sm:gap-6">
         <header className="bg-gray-900 border border-gray-800 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center flex-shrink-0">
               <ShieldCheck className="w-6 h-6" />
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-black uppercase tracking-wider text-white">
-                Remote Board • Consola SaaS Uruguay
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-black uppercase tracking-wider text-white truncate">
+                Remote Board • Consola SaaS
               </h1>
-              <p className="text-xs text-gray-400">
-                Persistencia: {supabaseEnabled ? '☁️ Supabase PostgreSQL + Disco' : '💾 Disco Local Multi-Tenant'}
-                {globalDrawsUpdatedAt && ` • Último sync La Banca: ${new Date(globalDrawsUpdatedAt).toLocaleString('es-UY')}`}
+              <p className="text-xs text-gray-400 truncate">
+                {supabaseEnabled ? '☁️ Supabase PostgreSQL' : '💾 Persistencia Multi-Tenant Activa'}
+                {globalDrawsUpdatedAt && ` • Sorteos: ${new Date(globalDrawsUpdatedAt).toLocaleString('es-UY')}`}
               </p>
             </div>
           </div>
@@ -238,33 +237,80 @@ export function SuperAdminPanel() {
           </button>
         </header>
 
-        {/* KPIs rápidos */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* KPIs responsivos */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-gray-400 uppercase">Comercios Registrados</span>
+            <span className="text-[11px] font-bold text-gray-400 uppercase">Total Locales</span>
             <p className="text-2xl font-black text-white mt-1">{stores.length}</p>
           </div>
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-emerald-400 uppercase">TVs Conectados Ahora (SSE)</span>
+            <span className="text-[11px] font-bold text-amber-400 uppercase">Solo Publicidad</span>
+            <p className="text-2xl font-black text-amber-300 mt-1">{comerciosOnlyCount}</p>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
+            <span className="text-[11px] font-bold text-emerald-400 uppercase">TVs en Vivo (SSE)</span>
             <p className="text-2xl font-black text-emerald-300 mt-1">{totalConnectedTvs}</p>
           </div>
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-yellow-400 uppercase">MRR Estimado ($1.090 prom.)</span>
+            <span className="text-[11px] font-bold text-yellow-400 uppercase">MRR Est. ($1.090)</span>
             <p className="text-2xl font-black text-yellow-300 mt-1">
-              $ {(activePaidCount * 1090).toLocaleString('es-UY')} UYU
+              $ {(activePaidCount * 1090).toLocaleString('es-UY')}
             </p>
           </div>
         </section>
 
-        {/* Alta en 15 segundos de nuevo comercio */}
+        {/* Formulario de Alta Rápida con Separación Comercio vs Kiosko */}
         <form
           onSubmit={handleCreateStore}
-          className="bg-gradient-to-br from-gray-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-5 flex flex-col gap-4 shadow-xl"
+          className="bg-gradient-to-br from-gray-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 shadow-xl"
         >
           <h2 className="text-sm font-black text-emerald-400 uppercase tracking-wider flex items-center gap-2">
             <Plus className="w-4 h-4 stroke-[3]" />
-            Activar Nuevo Salón / Sub-Agencia
+            Dar de Alta Nuevo Cliente
           </h2>
+
+          {/* Selector prominente de Tipo de Setup */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setNewStoreType('comercio')}
+              className={`p-3.5 rounded-xl border-2 text-left transition flex items-start gap-3 ${
+                newStoreType === 'comercio'
+                  ? 'bg-amber-500/15 border-amber-400 text-white shadow-lg'
+                  : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
+              }`}
+            >
+              <Megaphone className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <span className="text-xs sm:text-sm font-black block text-white uppercase">
+                  🛍️ Comercio General (Solo Publicidad)
+                </span>
+                <span className="text-[11px] text-gray-300 block mt-0.5">
+                  Panaderías, tiendas, carnicerías, ferreterías. <strong>Sin conexión a La Banca</strong> ni pantallas de juegos.
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNewStoreType('kiosko')}
+              className={`p-3.5 rounded-xl border-2 text-left transition flex items-start gap-3 ${
+                newStoreType === 'kiosko'
+                  ? 'bg-emerald-500/15 border-emerald-400 text-white shadow-lg'
+                  : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
+              }`}
+            >
+              <Dices className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <span className="text-xs sm:text-sm font-black block text-white uppercase">
+                  🎰 Kiosko / Salón (Juegos + Publicidad)
+                </span>
+                <span className="text-[11px] text-gray-300 block mt-0.5">
+                  Incluye Quiniela, Tómbola, 5 de Oro con sincronización de sorteos más cartelería de ofertas.
+                </span>
+              </div>
+            </button>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div className="sm:col-span-2">
@@ -279,8 +325,8 @@ export function SuperAdminPanel() {
                   setNewNombre(e.target.value);
                   setNewSlug(normalizeStoreSlug(e.target.value));
                 }}
-                placeholder="Ej: Salón Paso Molino"
-                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 outline-none"
+                placeholder={newStoreType === 'comercio' ? 'Ej: Panadería Del Sol' : 'Ej: Salón Paso Molino'}
+                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-emerald-400 outline-none"
               />
             </div>
 
@@ -292,8 +338,8 @@ export function SuperAdminPanel() {
                 type="text"
                 value={newSlug}
                 onChange={(e) => setNewSlug(normalizeStoreSlug(e.target.value))}
-                placeholder="salon-paso-molino"
-                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-sm font-mono text-yellow-300 focus:border-emerald-400 outline-none"
+                placeholder="panaderia-del-sol"
+                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-mono text-yellow-300 focus:border-emerald-400 outline-none"
               />
             </div>
 
@@ -303,17 +349,18 @@ export function SuperAdminPanel() {
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 maxLength={4}
                 value={newPin}
                 onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2 text-sm font-mono font-black text-center text-white focus:border-emerald-400 outline-none"
+                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-mono font-black text-center text-white focus:border-emerald-400 outline-none"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400 font-bold">Estado inicial:</span>
+              <span className="text-xs text-gray-400 font-bold">Plan inicial:</span>
               <select
                 value={newPlanStatus}
                 onChange={(e) => setNewPlanStatus(e.target.value)}
@@ -327,9 +374,9 @@ export function SuperAdminPanel() {
             <button
               type="submit"
               disabled={creating}
-              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition"
+              className="w-full sm:w-auto px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition"
             >
-              {creating ? 'Creando...' : '+ Crear Comercio'}
+              {creating ? 'Creando...' : '+ Crear Cliente'}
             </button>
           </div>
         </form>
@@ -339,17 +386,27 @@ export function SuperAdminPanel() {
           {stores.map((store) => {
             const tvFullUrl = window.location.origin + getStoreTvPath(store.slug);
             const adminFullUrl = window.location.origin + getStoreAdminPath(store.slug);
+            const isComercio = store.storeType === 'comercio';
             return (
               <div
                 key={store.slug}
-                className="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow"
+                className="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow"
               >
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Store className="w-4 h-4 text-yellow-400" />
+                    <Store className="w-4 h-4 text-yellow-400 flex-shrink-0" />
                     <span className="font-black text-base text-white">{store.nombreComercio}</span>
                     <span className="text-xs font-mono text-gray-400 bg-gray-950 px-2 py-0.5 rounded border border-gray-800">
                       {store.slug}
+                    </span>
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase border ${
+                        isComercio
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+                      }`}
+                    >
+                      {isComercio ? '🛍️ Solo Publicidad' : '🎰 Kiosko + Juegos'}
                     </span>
                     <span
                       className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
@@ -358,24 +415,34 @@ export function SuperAdminPanel() {
                           : 'bg-gray-800 text-gray-400'
                       }`}
                     >
-                      📺 {store.connectedTvs || 0} TV en vivo
+                      📺 {store.connectedTvs || 0} TV
                     </span>
                   </div>
                   <p className="text-xs text-gray-400">
-                    Ofertas activas: <strong className="text-gray-200">{store.promosActivas}</strong> • Rotación:{' '}
+                    Anuncios activos: <strong className="text-gray-200">{store.promosActivas}</strong> • Rotación:{' '}
                     <strong className="text-gray-200">{store.rotationSeconds}s</strong>
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select
+                    value={store.storeType || 'comercio'}
+                    onChange={(e) => handlePatchStore(store.slug, { storeType: e.target.value })}
+                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-200"
+                    title="Modo de operación del local"
+                  >
+                    <option value="comercio">🛍️ Comercio</option>
+                    <option value="kiosko">🎰 Kiosko</option>
+                  </select>
+
+                  <select
                     value={store.planStatus || 'active'}
-                    onChange={(e) => handleChangePlan(store.slug, e.target.value)}
-                    className="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                    onChange={(e) => handlePatchStore(store.slug, { planStatus: e.target.value })}
+                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white"
                   >
                     <option value="active">🟢 Activo</option>
                     <option value="trial">🔵 Prueba</option>
-                    <option value="past_due">🟡 Pago Pendiente</option>
+                    <option value="past_due">🟡 Pendiente</option>
                     <option value="suspended">🔴 Suspendido</option>
                   </select>
 

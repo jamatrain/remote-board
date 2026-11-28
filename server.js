@@ -246,6 +246,13 @@ app.post('/api/stores/:slug/control', verifyStorePinMiddleware, handleControl);
 const handleSync = async (req, res) => {
   try {
     const slug = req.storeSlug;
+    const store = storeRepository.getStore(slug);
+    if (store && store.storeType === 'comercio') {
+      return res.status(403).json({
+        success: false,
+        error: 'Este comercio está configurado exclusivamente para cartelería publicitaria.'
+      });
+    }
     const now = Date.now();
     if (now - lastSyncTimestamp < SYNC_COOLDOWN_MS) {
       const waitSec = Math.ceil((SYNC_COOLDOWN_MS - (now - lastSyncTimestamp)) / 1000);
@@ -325,6 +332,7 @@ app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, (req, res) => {
       success: true,
       store: {
         slug: store.slug,
+        storeType: store.storeType,
         nombreComercio: store.nombreComercio,
         planStatus: store.planStatus,
         tvPath: `/s/${store.slug}/tv`,

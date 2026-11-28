@@ -36,6 +36,8 @@ import {
   Smartphone
 } from 'lucide-react';
 import { syncWithLaBancaClient } from '../utils/labancaClient';
+import { PromoLivePreview } from './common/PromoLivePreview';
+import { PROMO_THEMES, PROMO_MODELS, QUICK_TEMPLATES } from './slides/PromoSlide';
 import {
   DEFAULT_STORE_SLUG,
   DEFAULT_STORE_NAME,
@@ -78,12 +80,21 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     (isBelvedere
       ? DEFAULT_STORE_NAME
       : storeSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
+  const storeType = data?.storeType || (isBelvedere ? 'kiosko' : 'comercio');
+  const isComercio = storeType === 'comercio';
+
   const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState(null);
-  const [activeTab, setActiveTab] = useState('quinielaVesp');
+  const [activeTab, setActiveTab] = useState(() => (isBelvedere ? 'quinielaVesp' : 'kiosko'));
+
+  useEffect(() => {
+    if (isComercio && !['kiosko', 'config'].includes(activeTab)) {
+      setActiveTab('kiosko');
+    }
+  }, [isComercio, activeTab]);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pasteTarget, setPasteTarget] = useState(null);
   const [pasteText, setPasteText] = useState('');
@@ -125,9 +136,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   const [promoDraft, setPromoDraft] = useState({
     tag: 'SUPER PROMO',
     titulo: '',
-    subtitulo: 'Aprovechá hoy en Kiosko Belvedere',
+    subtitulo: 'Aprovechá hoy nuestras ofertas',
     precio: '$ 100',
-    nota: 'Hasta agotar stock | Kiosko Belvedere',
+    precioAnterior: '',
+    nota: 'Hasta agotar stock',
     tema: 'orange',
     modelo: 'inclinado'
   });
@@ -593,18 +605,32 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     return '$ ' + num.toLocaleString('es-UY');
   };
 
-  // Promotions management with Popup Modal (Dynamic Store Name)
-  const openNewPromoModal = () => {
+  // Promotions management with Popup Modal (Dynamic Store Name & Quick Templates)
+  const openNewPromoModal = (template = null) => {
     setEditingPromoIndex(null);
-    setPromoDraft({
-      tag: 'SUPER PROMO',
-      titulo: '',
-      subtitulo: `Aprovechá hoy en ${storeName}`,
-      precio: '$ 100',
-      nota: `Hasta agotar stock | ${storeName}`,
-      tema: 'orange',
-      modelo: 'inclinado'
-    });
+    if (template && template.id) {
+      setPromoDraft({
+        tag: template.tag,
+        titulo: template.titulo,
+        subtitulo: template.subtitulo,
+        precio: template.precio,
+        precioAnterior: template.precioAnterior || '',
+        nota: `Hasta agotar stock | ${storeName}`,
+        tema: template.tema,
+        modelo: template.modelo
+      });
+    } else {
+      setPromoDraft({
+        tag: 'SUPER PROMO',
+        titulo: '',
+        subtitulo: `Aprovechá hoy en ${storeName}`,
+        precio: '$ 250',
+        precioAnterior: '',
+        nota: `Hasta agotar stock | ${storeName}`,
+        tema: 'orange',
+        modelo: 'inclinado'
+      });
+    }
     setPromoModalOpen(true);
   };
 
@@ -616,6 +642,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
       titulo: existing.titulo || '',
       subtitulo: existing.subtitulo || `Aprovechá hoy en ${storeName}`,
       precio: existing.precio || '$ 100',
+      precioAnterior: existing.precioAnterior || '',
       nota: existing.nota || `Hasta agotar stock | ${storeName}`,
       tema: existing.tema || 'orange',
       modelo: existing.modelo || 'clasico'
@@ -810,8 +837,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col gap-5">
+      {/* Main Container (Full Responsive: compacto en móvil, expandido en tablet/desktop) */}
+      <main className="flex-1 max-w-xl lg:max-w-5xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-5">
         
         {/* CONTROL REMOTO DE TV (Desde el Celular) */}
         <section className="bg-gradient-to-r from-emerald-950 via-slate-900 to-indigo-950 border-2 border-emerald-500/50 rounded-2xl p-4 shadow-2xl flex flex-col gap-3">
@@ -927,67 +954,87 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             ) : (
               <p className="text-[11px] font-medium text-emerald-300/90 flex items-center justify-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-                El televisor está rotando automáticamente cada pantalla cada 60 segundos.
+                El televisor está rotando automáticamente cada pantalla cada {data?.rotationSeconds || (isComercio ? 20 : 60)} segundos.
               </p>
             )}
           </div>
 
-          {/* Accesos rápidos a sorteos específicos */}
+          {/* Accesos rápidos a pantallas en vivo (separado según Kiosko vs Comercio) */}
           <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5">
             <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-              Mostrar sorteo específico ahora:
+              {isComercio ? 'Mostrar anuncio específico en el TV ahora:' : 'Mostrar sorteo o promoción ahora:'}
             </span>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 0)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Quiniela Vesp
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 1)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Tómbola Vesp
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 2)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Quiniela Noct
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 3)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Tómbola Noct
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 4)}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-xs font-black text-white rounded-lg whitespace-nowrap border border-blue-400 shadow-md"
-              >
-                🪙 Sorteo 5 Oro
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 5)}
-                className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 active:bg-indigo-800 text-xs font-black text-yellow-300 rounded-lg whitespace-nowrap border border-indigo-400 shadow-md"
-              >
-                💰 Pozos 5 Oro
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 6)}
-                className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
-              >
-                ★ Ofertas Kiosko
-              </button>
-            </div>
+            {isComercio ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                {(data.promociones || [])
+                  .filter((p) => p && p.active !== false)
+                  .map((p, i) => (
+                    <button
+                      key={p.id || i}
+                      type="button"
+                      onClick={() => sendTvControl('goto', i)}
+                      className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500 active:text-black text-xs font-bold text-amber-300 rounded-lg whitespace-nowrap border border-amber-500/40 shadow-sm transition"
+                    >
+                      #{i + 1} {(p.titulo || 'Anuncio').slice(0, 22)}
+                    </button>
+                  ))}
+                {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && (
+                  <span className="text-xs text-gray-500 italic">Creá una oferta abajo para saltar directo desde acá.</span>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 0)}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Quiniela Vesp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 1)}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Tómbola Vesp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 2)}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Quiniela Noct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 3)}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Tómbola Noct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 4)}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-xs font-black text-white rounded-lg whitespace-nowrap border border-blue-400 shadow-md"
+                >
+                  🪙 Sorteo 5 Oro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 5)}
+                  className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 active:bg-indigo-800 text-xs font-black text-yellow-300 rounded-lg whitespace-nowrap border border-indigo-400 shadow-md"
+                >
+                  💰 Pozos 5 Oro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 6)}
+                  className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
+                >
+                  ★ Ofertas
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Fila de Acciones Remotas del TV: Recargar y Lanzar Kiosk */}
@@ -1021,7 +1068,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           </div>
         </section>
 
-        {/* SINCRONIZACIÓN DE RESULTADOS OFICIALES */}
+        {/* SINCRONIZACIÓN DE RESULTADOS OFICIALES (Exclusivo Modo Kiosko) */}
+        {!isComercio && (
         <section className="bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 border border-blue-600/40 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div>
@@ -1086,18 +1134,25 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             </div>
           )}
         </section>
+        )}
 
-        {/* Section Navigation Tabs */}
+        {/* Section Navigation Tabs (Filtra juegos automáticamente cuando es Comercio General) */}
         <nav className="flex overflow-x-auto gap-2 py-1 no-scrollbar select-none">
-          {[
-            { id: 'quinielaVesp', label: 'Quiniela Vesp.', color: 'border-emerald-500 text-emerald-400' },
-            { id: 'tombolaVesp', label: 'Tómbola Vesp.', color: 'border-red-500 text-red-400' },
-            { id: 'quinielaNoct', label: 'Quiniela Noct.', color: 'border-emerald-500 text-emerald-400' },
-            { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
-            { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
-            { id: 'kiosko', label: `🛍️ ${storeName}`, color: 'border-amber-500 text-amber-400' },
-            { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
-          ].map((tab) => (
+          {(isComercio
+            ? [
+                { id: 'kiosko', label: `📢 Publicidad • ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'config', label: '⚙️ Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
+              ]
+            : [
+                { id: 'quinielaVesp', label: 'Quiniela Vesp.', color: 'border-emerald-500 text-emerald-400' },
+                { id: 'tombolaVesp', label: 'Tómbola Vesp.', color: 'border-red-500 text-red-400' },
+                { id: 'quinielaNoct', label: 'Quiniela Noct.', color: 'border-emerald-500 text-emerald-400' },
+                { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
+                { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
+                { id: 'kiosko', label: `🛍️ ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
+              ]
+          ).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -1718,71 +1773,92 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           </div>
         )}
 
-        {/* TAB 6: OFERTAS KIOSKO BELVEDERE */}
+        {/* TAB 6: PUBLICIDAD Y OFERTAS DEL COMERCIO (Con Vista Previa 16:9 en Vivo y Motivos Estacionales) */}
         {activeTab === 'kiosko' && (
-          <div className="bg-gray-900 border border-amber-900/40 rounded-2xl p-4 flex flex-col gap-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div className="bg-gray-900 border border-amber-900/40 rounded-2xl p-4 sm:p-5 flex flex-col gap-5 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3.5">
               <div>
-                <h2 className="text-base font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
                   <ShoppingBag className="w-5 h-5 text-amber-400" />
                   {storeName}
                 </h2>
-                <p className="text-xs text-gray-400">Pantallas de ofertas y promociones para el TV</p>
+                <p className="text-xs text-gray-400">
+                  Estudio de cartelería digital con vista previa real 16:9 para el televisor
+                </p>
               </div>
 
               <button
                 type="button"
-                onClick={openNewPromoModal}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black font-black text-xs rounded-xl transition shadow-lg"
+                onClick={() => openNewPromoModal()}
+                className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl transition shadow-lg"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                Nueva Oferta
+                Nuevo Anuncio
               </button>
+            </div>
+
+            {/* Barra de Motivos Rápidos (1-Clic: Navidad, Liquidación, Halloween, Black Promo, Menú) */}
+            <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+              <span className="text-[11px] font-black text-yellow-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
+                Crear rápido con motivo especial (1 clic):
+              </span>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => openNewPromoModal(tpl)}
+                    className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-xs font-bold text-white rounded-xl border border-gray-700 hover:border-amber-400/60 whitespace-nowrap transition shadow-sm"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {(!data.promociones || data.promociones.length === 0) ? (
               <div className="p-8 text-center bg-gray-950/60 rounded-xl border border-dashed border-gray-800 flex flex-col items-center gap-3">
                 <Flame className="w-10 h-10 text-amber-500 mx-auto opacity-60" />
                 <div>
-                  <p className="text-sm font-bold text-gray-300">No hay ofertas de Kiosko creadas</p>
-                  <p className="text-xs text-gray-500 mt-1">Presiona el botón para abrir el asistente y crear una oferta.</p>
+                  <p className="text-sm font-bold text-gray-300">Todavía no hay anuncios creados</p>
+                  <p className="text-xs text-gray-500 mt-1">Elegí una plantilla arriba o presioná "Nuevo Anuncio" para diseñarlo con vista previa.</p>
                 </div>
                 <button
                   type="button"
-                  onClick={openNewPromoModal}
+                  onClick={() => openNewPromoModal()}
                   className="mt-1 flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 text-black font-black text-xs rounded-xl shadow"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
-                  Crear Primera Oferta
+                  Crear Primer Anuncio
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {data.promociones.map((promo, idx) => (
-                  <div key={promo.id || idx} className="bg-gray-950/80 border border-gray-800 rounded-2xl p-4 flex flex-col gap-3 shadow-md">
+                  <div key={promo.id || idx} className="bg-gray-950/80 border border-gray-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-md">
                     {/* Header of each promo item */}
-                    <div className="flex items-center justify-between border-b border-gray-800/80 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold text-xs flex items-center justify-center">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-800/80 pb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold text-xs flex items-center justify-center flex-shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="text-xs font-black uppercase text-gray-200">
-                          {promo.titulo || 'Oferta'}
+                        <span className="text-xs font-black uppercase text-gray-200 truncate">
+                          {promo.titulo || 'Anuncio'}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {/* Edit in modal button */}
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() => openEditPromoModal(idx)}
-                          className="px-2.5 py-1 bg-gray-800 hover:bg-gray-750 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] font-bold transition"
+                          className="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] font-bold transition"
                         >
-                          ✏️ Editar
+                          ✏️ Diseñar
                         </button>
 
-                        {/* Active toggle with immediate auto-save */}
                         <button
+                          type="button"
                           onClick={async () => {
                             const newActive = promo.active === false ? true : false;
                             const list = [...(data.promociones || [])];
@@ -1800,8 +1876,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                           {promo.active !== false ? 'Activa' : 'Pausada'}
                         </button>
 
-                        {/* Delete button */}
                         <button
+                          type="button"
                           onClick={() => removePromoSlide(idx)}
                           className="p-1.5 bg-red-950/50 hover:bg-red-900/70 text-red-400 rounded-lg transition"
                           title="Eliminar oferta"
@@ -1811,107 +1887,80 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                       </div>
                     </div>
 
-                    {/* Inputs */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Etiqueta (Badge)
-                        </label>
-                        <input
-                          type="text"
-                          value={promo.tag || ''}
-                          onChange={(e) => updatePromoSlide(idx, 'tag', e.target.value)}
-                          placeholder="SUPER PROMO, OFERTA, COMBO"
-                          className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                        />
-                      </div>
+                    {/* VISTA PREVIA REAL 16:9 DEL TELEVISOR */}
+                    <div
+                      onClick={() => openEditPromoModal(idx)}
+                      className="cursor-pointer group relative"
+                      title="Tocá para abrir el editor completo con vista previa"
+                    >
+                      <PromoLivePreview
+                        promo={promo}
+                        storeName={storeName}
+                        storeType={storeType}
+                        className={promo.active === false ? 'opacity-50 grayscale' : ''}
+                      />
+                      <span className="opacity-0 group-hover:opacity-100 transition absolute bottom-2 right-2 bg-black/80 text-yellow-300 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-yellow-400/40">
+                         Tocá para editar diseño
+                      </span>
+                    </div>
 
+                    {/* Controles rápidos en tarjeta */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Diseño / Modelo
+                          Variante de Diseño
                         </label>
                         <select
                           value={promo.modelo || 'inclinado'}
                           onChange={(e) => updatePromoSlide(idx, 'modelo', e.target.value)}
                           className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         >
-                          <option value="inclinado">⚡ Inclinado / \</option>
-                          <option value="clasico">🏷️ Clásico Recto</option>
-                          <option value="dividido">📦 2 Columnas</option>
+                          {PROMO_MODELS.map((m) => (
+                            <option key={m.id} value={m.id}>{m.title}</option>
+                          ))}
                         </select>
                       </div>
 
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Tema Visual
+                          Motivo / Tema Visual
                         </label>
                         <select
                           value={promo.tema || 'orange'}
                           onChange={(e) => updatePromoSlide(idx, 'tema', e.target.value)}
                           className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         >
-                          <option value="orange">🔥 Naranja Fuego</option>
-                          <option value="yellow">⭐ Amarillo Impacto</option>
-                          <option value="purple">⚡ Violeta Neón</option>
-                          <option value="red">💥 Rojo Explosivo</option>
-                          <option value="blue">❄️ Azul Real</option>
-                          <option value="emerald">🌿 Verde Fresco</option>
+                          {PROMO_THEMES.map((t) => (
+                            <option key={t.id} value={t.id}>{t.label} — {t.fullName}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                        Título del Producto (Grande)
-                      </label>
-                      <input
-                        type="text"
-                        value={promo.titulo || ''}
-                        onChange={(e) => updatePromoSlide(idx, 'titulo', e.target.value)}
-                        placeholder="Ej: Coca Cola 600ml + Alfajor Marley"
-                        className="w-full bg-gray-900 text-white font-extrabold text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                      />
-                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-2">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                          Título Principal
+                        </label>
+                        <input
+                          type="text"
+                          value={promo.titulo || ''}
+                          onChange={(e) => updatePromoSlide(idx, 'titulo', e.target.value)}
+                          className="w-full bg-gray-900 text-white font-extrabold text-xs sm:text-sm py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
+                        />
+                      </div>
 
-                    <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Precio o Combo
+                          Precio
                         </label>
                         <input
                           type="text"
                           value={promo.precio || ''}
                           onChange={(e) => updatePromoSlide(idx, 'precio', e.target.value)}
-                          placeholder="Ej: $ 140 o 2 x $ 200"
-                          className="w-full bg-gray-900 text-yellow-300 font-mono font-black text-base py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
+                          className="w-full bg-gray-900 text-yellow-300 font-mono font-black text-sm py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         />
                       </div>
-
-                      <div>
-                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Detalle / Subtítulo
-                        </label>
-                        <input
-                          type="text"
-                          value={promo.subtitulo || ''}
-                          onChange={(e) => updatePromoSlide(idx, 'subtitulo', e.target.value)}
-                          placeholder="Ej: ¡Ideal para la tarde!"
-                          className="w-full bg-gray-900 text-white text-xs py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                        Pie de oferta (Condiciones)
-                      </label>
-                      <input
-                        type="text"
-                        value={promo.nota || ''}
-                        onChange={(e) => updatePromoSlide(idx, 'nota', e.target.value)}
-                        placeholder="Ej: Hasta agotar stock | Kiosko Belvedere"
-                        className="w-full bg-gray-900 text-gray-300 text-xs py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                      />
                     </div>
                   </div>
                 ))}
@@ -1997,7 +2046,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               </div>
             </div>
 
-            {/* Toggle individual screens */}
+            {/* Toggle individual screens (Solo visible en modo Kiosko) */}
+            {!isComercio && (
             <div className="flex flex-col gap-2.5">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
                 Pantallas de Lotería en el ciclo del TV
@@ -2041,6 +2091,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 );
               })}
             </div>
+            )}
 
             {/* SECCIÓN BASE DE DATOS LOCAL Y RESPALDOS */}
             <div className="flex flex-col gap-3 bg-gradient-to-br from-gray-950 via-slate-900 to-indigo-950/40 p-4 rounded-xl border border-indigo-500/30 mt-2 shadow-lg">
@@ -2171,7 +2222,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
 
       {/* Floating Save Button Bar at Bottom */}
       <footer className="fixed bottom-0 left-0 right-0 z-40 bg-gray-950/90 backdrop-blur-lg border-t border-gray-800 p-3 sm:p-4">
-        <div className="max-w-xl mx-auto flex items-center gap-3">
+        <div className="max-w-xl lg:max-w-5xl mx-auto flex items-center gap-3">
           <button
             type="button"
             onClick={() => handleSave()}
@@ -2297,22 +2348,21 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         </div>
       )}
 
-      {/* Modal for Creating / Editing Kiosko Belvedere Promotions */}
+      {/* Modal Estudio de Diseño con Vista Previa 16:9 en Tiempo Real (Full Responsive) */}
       {promoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-gray-900 border-2 border-amber-500/70 rounded-3xl w-full max-w-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl my-auto">
-            
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-gray-900 border-2 border-amber-500/70 rounded-3xl w-full max-w-xl lg:max-w-5xl p-4 sm:p-6 flex flex-col gap-4 shadow-2xl my-auto">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-gray-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-500 text-black flex items-center justify-center shadow">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-500 text-black flex items-center justify-center shadow flex-shrink-0">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">
-                    {editingPromoIndex !== null ? 'Editar Oferta' : 'Nueva Oferta para el TV'}
+                  <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
+                    {editingPromoIndex !== null ? 'Editar Cartel Publicitario' : 'Nuevo Cartel para el TV'}
                   </h3>
-                  <p className="text-xs text-amber-400 font-medium">{storeName} • Pantalla Gigante</p>
+                  <p className="text-xs text-amber-400 font-medium">{storeName} • Vista Previa en Tiempo Real</p>
                 </div>
               </div>
 
@@ -2325,205 +2375,267 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               </button>
             </div>
 
-            <form onSubmit={handleSavePromoDraft} className="flex flex-col gap-3.5">
-              
-              {/* Etiqueta / Badge */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-amber-400" />
-                  Etiqueta Destacada
-                </label>
-                <input
-                  type="text"
-                  value={promoDraft.tag}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, tag: e.target.value })}
-                  placeholder="SUPER PROMO, OFERTA, COMBO..."
-                  className="w-full bg-gray-950 text-white text-xs font-bold py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+            <form onSubmit={handleSavePromoDraft} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* COLUMNA VISTA PREVIA EN VIVO (Arriba fija en móvil, a la derecha sticky en desktop) */}
+              <div className="lg:col-span-6 lg:order-2 lg:sticky lg:top-2 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    Así se verá exactamente en el TV (16:9)
+                  </span>
+                  <span className="text-[10px] font-mono text-gray-400">HD 1280×720</span>
+                </div>
+
+                <PromoLivePreview
+                  promo={promoDraft}
+                  storeName={storeName}
+                  storeType={storeType}
                 />
-                {/* Sugerencias rápidas de tags */}
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {['SUPER PROMO', 'OFERTA DE HOY', 'COMBO', 'CIGARRILLOS', 'BEBIDAS', 'GOLOSINAS'].map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => setPromoDraft({ ...promoDraft, tag: sug })}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition"
-                    >
-                      +{sug}
-                    </button>
-                  ))}
+
+                {/* Plantillas rápidas de 1 clic */}
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase">
+                    Cargar plantilla de campaña:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() =>
+                          setPromoDraft({
+                            ...promoDraft,
+                            tag: tpl.tag,
+                            titulo: promoDraft.titulo || tpl.titulo,
+                            subtitulo: tpl.subtitulo,
+                            precio: promoDraft.precio || tpl.precio,
+                            precioAnterior: tpl.precioAnterior || promoDraft.precioAnterior || '',
+                            tema: tpl.tema,
+                            modelo: tpl.modelo
+                          })
+                        }
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 transition"
+                      >
+                        {tpl.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Título del Producto */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                  Título del Producto o Combo (Texto Grande) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={promoDraft.titulo}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, titulo: e.target.value })}
-                  placeholder="Ej: Coronado 10 $120 !! o Coca 600ml + Alfajor"
-                  className="w-full bg-gray-950 text-white font-extrabold text-sm sm:text-base py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
-                />
-              </div>
-
-              {/* Precio y Subtítulo en 2 columnas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* COLUMNA CONTROLES DE DISEÑO Y TEXTO */}
+              <div className="lg:col-span-6 lg:order-1 flex flex-col gap-3.5">
+                {/* 1. Motivos Estacionales (Navidad, Liquidación, Halloween, Black Promo, Especial) */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                    Precio o Combo ($)
+                  <label className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                    🎉 Motivos Especiales & Temporada
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PROMO_THEMES.filter((t) => t.category === 'seasonal').map((item) => {
+                      const isSel = promoDraft.tema === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
+                          className={`relative py-2 px-2.5 rounded-xl border-2 transition text-left shadow ${item.previewBg} ${
+                            isSel
+                              ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-[1.02]'
+                              : 'border-white/20 opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          {isSel && (
+                            <div className="absolute top-1 right-1 bg-yellow-400 text-black rounded-full p-0.5">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </div>
+                          )}
+                          <span className="text-xs font-black text-white block drop-shadow">{item.label}</span>
+                          <span className="text-[10px] text-white/85 block truncate">{item.fullName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Colores Clásicos */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold text-gray-300 uppercase tracking-wider">
+                    🎨 Colores Clásicos
+                  </label>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {PROMO_THEMES.filter((t) => t.category === 'classic').map((item) => {
+                      const isSel = promoDraft.tema === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
+                          className={`relative py-2 px-1 rounded-xl border-2 transition text-center shadow ${item.previewBg} ${
+                            isSel
+                              ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-105'
+                              : 'border-white/20 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          <span className="text-[11px] font-black text-white drop-shadow">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Variante de Diseño (6 Layouts) */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                    📐 Variante de Diseño ({PROMO_MODELS.length} Estilos)
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PROMO_MODELS.map((m) => {
+                      const isSel = (promoDraft.modelo || 'inclinado') === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, modelo: m.id })}
+                          className={`p-2 rounded-xl border-2 transition text-left flex flex-col justify-between ${
+                            isSel
+                              ? 'bg-amber-500/20 border-yellow-400 text-white shadow'
+                              : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
+                          }`}
+                        >
+                          <span className="text-xs font-black block text-white">{m.title}</span>
+                          <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Etiqueta / Badge */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-amber-400" />
+                    Etiqueta Superior
                   </label>
                   <input
                     type="text"
-                    value={promoDraft.precio}
-                    onChange={(e) => setPromoDraft({ ...promoDraft, precio: e.target.value })}
-                    placeholder="Ej: $ 120 o 2 x $ 200"
-                    className="w-full bg-gray-950 text-yellow-300 font-mono font-black text-lg py-2 px-3 rounded-xl border border-gray-700 focus:border-emerald-400 outline-none"
+                    value={promoDraft.tag}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, tag: e.target.value })}
+                    placeholder="SUPER PROMO, LIQUIDACIÓN, ESPECIAL NAVIDAD..."
+                    className="w-full bg-gray-950 text-white text-xs font-bold py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {(isComercio
+                      ? ['OFERTA DE HOY', 'LIQUIDACIÓN', '🎄 NAVIDAD', '2x1 HOY', 'NUEVO INGRESO', 'COMBO']
+                      : ['SUPER PROMO', 'OFERTA DE HOY', 'COMBO', '🎄 NAVIDAD', 'BEBIDAS', 'GOLOSINAS']
+                    ).map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => setPromoDraft({ ...promoDraft, tag: sug })}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition"
+                      >
+                        +{sug}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Título del Producto */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                    Título Principal (Grande) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={promoDraft.titulo}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, titulo: e.target.value })}
+                    placeholder="Ej: Liquidación Invierno 40% OFF o Combo Familiar"
+                    className="w-full bg-gray-950 text-white font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                {/* Precio Actual y Precio Anterior Tachado */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                      Precio Oferta ($)
+                    </label>
+                    <input
+                      type="text"
+                      value={promoDraft.precio}
+                      onChange={(e) => setPromoDraft({ ...promoDraft, precio: e.target.value })}
+                      placeholder="Ej: $ 590 o 2 x $ 990"
+                      className="w-full bg-gray-950 text-yellow-300 font-mono font-black text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-emerald-400 outline-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                      Precio Antes (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={promoDraft.precioAnterior || ''}
+                      onChange={(e) => setPromoDraft({ ...promoDraft, precioAnterior: e.target.value })}
+                      placeholder="Ej: $ 890 (sale tachado)"
+                      className="w-full bg-gray-950 text-gray-300 font-mono font-bold text-sm py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Subtítulo / Lista de ítems */}
+                <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">
-                    Frase de Bajada
+                    {promoDraft.modelo === 'lista'
+                      ? 'Ítems de la Pizarra (separá cada ítem con | )'
+                      : 'Frase de Bajada / Detalle'}
                   </label>
                   <input
                     type="text"
                     value={promoDraft.subtitulo}
                     onChange={(e) => setPromoDraft({ ...promoDraft, subtitulo: e.target.value })}
-                    placeholder="Aprovechá hoy en Kiosko Belvedere"
-                    className="w-full bg-gray-950 text-white text-xs font-medium py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                    placeholder={
+                      promoDraft.modelo === 'lista'
+                        ? 'Ej: Pan Flauta $ 65 | Bizcochos x6 $ 140 | Café $ 90'
+                        : `Aprovechá hoy en ${storeName}`
+                    }
+                    className="w-full bg-gray-950 text-white text-xs font-medium py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
-              </div>
 
-              {/* Pie de Pantalla */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                  Cinta Inferior (Nota)
-                </label>
-                <input
-                  type="text"
-                  value={promoDraft.nota}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, nota: e.target.value })}
-                  placeholder="Hasta agotar stock | Kiosko Belvedere"
-                  className="w-full bg-gray-950 text-gray-300 text-xs py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
-                />
-              </div>
+                {/* Pie de Pantalla */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                    Cinta Inferior (Nota)
+                  </label>
+                  <input
+                    type="text"
+                    value={promoDraft.nota}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, nota: e.target.value })}
+                    placeholder={`Hasta agotar stock | ${storeName}`}
+                    className="w-full bg-gray-950 text-gray-300 text-xs py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                  />
+                </div>
 
-              {/* Selector de Modelo / Estilo de Diseño del Anuncio */}
-              <div className="flex flex-col gap-2 pt-1">
-                <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider flex items-center justify-between">
-                  <span>Modelo / Estilo de Diseño</span>
-                  <span className="text-[11px] text-gray-300 font-bold">
-                    {promoDraft.modelo === 'inclinado' ? '⚡ Inclinado / \\' :
-                     promoDraft.modelo === 'dividido' ? '📦 2 Columnas' : '🏷️ Clásico Recto'}
-                  </span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { 
-                      id: 'inclinado', 
-                      title: '⚡ Inclinado / \\', 
-                      desc: 'Título inclinado / y precio \\' 
-                    },
-                    { 
-                      id: 'clasico', 
-                      title: '🏷️ Clásico', 
-                      desc: 'Cartel recto y centrado' 
-                    },
-                    { 
-                      id: 'dividido', 
-                      title: '📦 2 Columnas', 
-                      desc: 'Texto izq, precio der' 
-                    }
-                  ].map((m) => {
-                    const isSel = (promoDraft.modelo || 'inclinado') === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPromoDraft({ ...promoDraft, modelo: m.id })}
-                        className={`p-2.5 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                          isSel 
-                            ? 'bg-amber-500/20 border-yellow-400 text-white ring-2 ring-yellow-400/40 shadow' 
-                            : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
-                        }`}
-                      >
-                        <span className="text-xs font-black block text-white">{m.title}</span>
-                        <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
-                      </button>
-                    );
-                  })}
+                {/* Botones de Acción */}
+                <div className="flex gap-2.5 justify-end pt-3 border-t border-gray-800 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPromoModalOpen(false)}
+                    className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold transition"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    {editingPromoIndex !== null ? 'Guardar Cambios' : 'Publicar en la Tele'}
+                  </button>
                 </div>
               </div>
-
-              {/* Selector de Color de Fondo */}
-              <div className="flex flex-col gap-2 pt-1">
-                <label className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
-                  <span>Color / Tema de Fondo</span>
-                  <span className="text-[11px] text-gray-400 capitalize">
-                    {promoDraft.tema === 'orange' ? 'Naranja Fuego' :
-                     promoDraft.tema === 'yellow' ? 'Amarillo Impacto' :
-                     promoDraft.tema === 'purple' ? 'Violeta Neón' :
-                     promoDraft.tema === 'red' ? 'Rojo Explosivo' :
-                     promoDraft.tema === 'blue' ? 'Azul Real' : 'Verde Fresco'}
-                  </span>
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {[
-                    { id: 'orange', label: 'Naranja', bg: 'bg-gradient-to-b from-[#ea580c] to-[#9a3412]' },
-                    { id: 'yellow', label: 'Amarillo', bg: 'bg-gradient-to-b from-[#ca8a04] to-[#713f12]' },
-                    { id: 'purple', label: 'Violeta', bg: 'bg-gradient-to-b from-[#7e22ce] to-[#3b0764]' },
-                    { id: 'red', label: 'Rojo', bg: 'bg-gradient-to-b from-[#dc2626] to-[#7f1d1d]' },
-                    { id: 'blue', label: 'Azul', bg: 'bg-gradient-to-b from-[#2563eb] to-[#1e3a8a]' },
-                    { id: 'emerald', label: 'Verde', bg: 'bg-gradient-to-b from-[#059669] to-[#064e3b]' }
-                  ].map((item) => {
-                    const isSel = promoDraft.tema === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
-                        className={`relative py-2.5 px-1 rounded-xl border-2 transition text-center shadow ${item.bg} ${
-                          isSel ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-105' : 'border-white/20 opacity-70 hover:opacity-100'
-                        }`}
-                      >
-                        {isSel && (
-                          <div className="absolute top-1 right-1 bg-yellow-400 text-black rounded-full p-0.5">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </div>
-                        )}
-                        <span className="text-[11px] font-black text-white drop-shadow">
-                          {item.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Botones de Acción */}
-              <div className="flex gap-2.5 justify-end pt-3 border-t border-gray-800 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setPromoModalOpen(false)}
-                  className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold transition"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1.5"
-                >
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  {editingPromoIndex !== null ? 'Guardar Cambios' : 'Agregar Oferta a la Tele'}
-                </button>
-              </div>
-
             </form>
           </div>
         </div>

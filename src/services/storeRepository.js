@@ -64,24 +64,38 @@ function createEmptyDraws() {
   };
 }
 
-function createDefaultStoreConfig(slug = DEFAULT_STORE_SLUG, nombreComercio = DEFAULT_STORE_NAME, pin = '1234') {
+export function normalizeStoreType(raw, slug = DEFAULT_STORE_SLUG) {
+  if (raw === 'comercio' || raw === 'kiosko') return raw;
+  return slug === DEFAULT_STORE_SLUG ? 'kiosko' : 'comercio';
+}
+
+function createDefaultStoreConfig(
+  slug = DEFAULT_STORE_SLUG,
+  nombreComercio = DEFAULT_STORE_NAME,
+  pin = '1234',
+  storeType = null
+) {
   const isBelvedere = slug === DEFAULT_STORE_SLUG;
+  const resolvedType = normalizeStoreType(storeType, slug);
+  const isKiosko = resolvedType === 'kiosko';
+
   return {
     slug,
+    storeType: resolvedType, // 'kiosko' (con juegos La Banca) | 'comercio' (solo publicidad)
     nombreComercio: nombreComercio || (isBelvedere ? DEFAULT_STORE_NAME : slug),
     pinHash: isBelvedere ? DEFAULT_PIN_HASH : hashPin(pin),
     planStatus: 'active', // 'trial' | 'active' | 'past_due' | 'suspended'
     paidUntil: null,
     isPaused: false,
-    rotationSeconds: 60,
+    rotationSeconds: isKiosko ? 60 : 20,
     cincoDeOroTema: 'blue',
     activeScreens: {
-      quinielaVespertina: true,
-      tombolaVespertina: true,
-      quinielaNocturna: true,
-      tombolaNocturna: true,
-      cincoDeOroSorteo: true,
-      cincoDeOro: true
+      quinielaVespertina: isKiosko,
+      tombolaVespertina: isKiosko,
+      quinielaNocturna: isKiosko,
+      tombolaNocturna: isKiosko,
+      cincoDeOroSorteo: isKiosko,
+      cincoDeOro: isKiosko
     },
     promociones: isBelvedere
       ? []
@@ -89,11 +103,12 @@ function createDefaultStoreConfig(slug = DEFAULT_STORE_SLUG, nombreComercio = DE
           {
             id: `promo-welcome-${Date.now()}`,
             active: true,
-            tag: 'BIENVENIDOS',
-            titulo: `¡Ofertas de Hoy!`,
-            subtitulo: `Aprovechá las promos en ${nombreComercio}`,
-            precio: '$ 100',
-            nota: `Hasta agotar stock | ${nombreComercio}`,
+            tag: 'OFERTA DESTACADA',
+            titulo: `¡Bienvenidos a ${nombreComercio}!`,
+            subtitulo: 'Consultá nuestras promociones de la semana',
+            precio: '$ 290',
+            precioAnterior: '',
+            nota: `Calidad y atención | ${nombreComercio}`,
             tema: 'orange',
             modelo: 'inclinado'
           }
@@ -227,7 +242,7 @@ class StoreRepository {
 
     // 4. Garantizar que el tenant fundador 'belvedere' exista siempre con sus promos intactas
     if (!this.stores.has(DEFAULT_STORE_SLUG)) {
-      const def = createDefaultStoreConfig(DEFAULT_STORE_SLUG, DEFAULT_STORE_NAME, DEFAULT_PIN);
+      const def = createDefaultStoreConfig(DEFAULT_STORE_SLUG, DEFAULT_STORE_NAME, DEFAULT_PIN, 'kiosko');
       if (legacy) {
         def.pinHash = legacy.pinHash || def.pinHash;
         def.isPaused = Boolean(legacy.isPaused);
@@ -341,6 +356,7 @@ class StoreRepository {
           for (const r of rows) {
             const storeObj = {
               slug: r.slug,
+              storeType: normalizeStoreType(r.store_type, r.slug),
               nombreComercio: r.nombre_comercio,
               pinHash: r.pin_hash,
               planStatus: r.plan_status || 'active',
@@ -409,6 +425,7 @@ class StoreRepository {
         },
         body: JSON.stringify({
           slug: store.slug,
+          store_type: normalizeStoreType(store.storeType, store.slug),
           nombre_comercio: store.nombreComercio,
           pin_hash: store.pinHash,
           plan_status: store.planStatus || 'active',
@@ -475,6 +492,7 @@ class StoreRepository {
   listStores() {
     return Array.from(this.stores.values()).map(s => ({
       slug: s.slug,
+      storeType: normalizeStoreType(s.storeType, s.slug),
       nombreComercio: s.nombreComercio,
       planStatus: s.planStatus || 'active',
       paidUntil: s.paidUntil || null,
@@ -487,7 +505,7 @@ class StoreRepository {
     }));
   }
 
-  createStore({ slug, nombreComercio, pin = '1234', planStatus = 'active', paidUntil = null }) {
+  createStore({ slug, nombreComercio, pin = '1234', storeType = 'comercio', planStatus = 'active', paidUntil = null }) {
     const cleanSlug = normalizeSlug(slug || nombreComercio);
     if (!cleanSlug || cleanSlug === 'superadmin' || cleanSlug === 'api' || cleanSlug === 'tv') {
       throw new Error('Identificador (slug) reservado o inválido');
@@ -499,7 +517,8 @@ class StoreRepository {
     if (cleanPin.length !== 4 || isNaN(Number(cleanPin))) {
       throw new Error('El PIN inicial debe tener 4 dígitos numéricos');
     }
-    const store = createDefaultStoreConfig(cleanSlug, (nombreComercio || cleanSlug).trim(), cleanPin);
+    const resolvedType = normalizeStoreType(storeType, cleanSlug);
+    const store = createDefaultStoreConfig(cleanSlug, (nombreComercio || cleanSlug).trim(), cleanPin, resolvedType);
     store.planStatus = planStatus || 'active';
     store.paidUntil = paidUntil || null;
 
@@ -509,12 +528,25 @@ class StoreRepository {
     return store;
   }
 
-  updateStoreAdminMeta(slug, { nombreComercio, planStatus, paidUntil, resetPin }) {
+  updateStoreAdminMeta(slug, { nombreComercio, storeType, planStatus, paidUntil, resetPin }) {
     const store = this.getStore(slug);
     if (!store) throw new Error('Comercio no encontrado');
 
     if (typeof nombreComercio === 'string' && nombreComercio.trim()) {
       store.nombreComercio = nombreComercio.trim();
+    }
+    if (storeType && (storeType === 'kiosko' || storeType === 'comercio')) {
+      store.storeType = storeType;
+      if (storeType === 'comercio') {
+        store.activeScreens = {
+          quinielaVespertina: false,
+          tombolaVespertina: false,
+          quinielaNocturna: false,
+          tombolaNocturna: false,
+          cincoDeOroSorteo: false,
+          cincoDeOro: false
+        };
+      }
     }
     if (planStatus && ['trial', 'active', 'past_due', 'suspended'].includes(planStatus)) {
       store.planStatus = planStatus;
@@ -609,24 +641,39 @@ class StoreRepository {
     const store = this.getStore(slug);
     if (!store) return null;
 
+    const resolvedType = normalizeStoreType(store.storeType, store.slug);
+    const isComercio = resolvedType === 'comercio';
     const draws = this.globalDraws || createEmptyDraws();
     const isSuspended = store.planStatus === 'suspended';
     const isPastDue = store.planStatus === 'past_due';
 
-    const latestTime =
-      new Date(store.updatedAt || 0).getTime() >= new Date(draws.updatedAt || 0).getTime()
-        ? store.updatedAt
-        : draws.updatedAt;
+    const latestTime = isComercio
+      ? store.updatedAt
+      : new Date(store.updatedAt || 0).getTime() >= new Date(draws.updatedAt || 0).getTime()
+      ? store.updatedAt
+      : draws.updatedAt;
+
+    const effectiveActiveScreens = isComercio
+      ? {
+          quinielaVespertina: false,
+          tombolaVespertina: false,
+          quinielaNocturna: false,
+          tombolaNocturna: false,
+          cincoDeOroSorteo: false,
+          cincoDeOro: false
+        }
+      : store.activeScreens;
 
     const view = {
       storeSlug: store.slug,
+      storeType: resolvedType,
       nombreComercio: store.nombreComercio || DEFAULT_STORE_NAME,
       planStatus: store.planStatus || 'active',
       isPaused: Boolean(store.isPaused),
       configUpdatedAt: store.configUpdatedAt || null,
       updatedAt: latestTime || new Date().toISOString(),
-      rotationSeconds: store.rotationSeconds || 60,
-      activeScreens: store.activeScreens,
+      rotationSeconds: store.rotationSeconds || (isComercio ? 20 : 60),
+      activeScreens: effectiveActiveScreens,
       fechaGeneral: draws.fechaGeneral || '',
       quinielaVespertina: draws.quinielaVespertina,
       tombolaVespertina: draws.tombolaVespertina,
@@ -694,7 +741,8 @@ class StoreRepository {
     this._upsertStoreSupabase(store);
 
     let globalDrawsChanged = false;
-    const canUpdateGlobalDraws = store.slug === DEFAULT_STORE_SLUG || Boolean(payload._syncGlobalDraws);
+    const isKiosko = normalizeStoreType(store.storeType, store.slug) === 'kiosko';
+    const canUpdateGlobalDraws = isKiosko && (store.slug === DEFAULT_STORE_SLUG || Boolean(payload._syncGlobalDraws));
 
     if (canUpdateGlobalDraws) {
       const hasDrawsInPayload =

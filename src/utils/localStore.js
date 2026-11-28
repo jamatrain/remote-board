@@ -183,6 +183,7 @@ export function reconcileData(serverData, localData) {
       ...serverData,
       ...localData,
       storeSlug: serverData.storeSlug || localData.storeSlug,
+      storeType: serverData.storeType || localData.storeType,
       nombreComercio: localData.nombreComercio || serverData.nombreComercio,
       planStatus: serverData.planStatus || localData.planStatus || 'active',
       quinielaVespertina: pickNewerLotteryGame(serverData.quinielaVespertina, localData.quinielaVespertina),
@@ -202,6 +203,7 @@ export function reconcileData(serverData, localData) {
   const merged = {
     ...serverData,
     storeSlug: serverData.storeSlug || localData.storeSlug,
+    storeType: serverData.storeType || localData.storeType,
     nombreComercio: serverData.nombreComercio || localData.nombreComercio,
     planStatus: serverData.planStatus || 'active',
     promociones:
