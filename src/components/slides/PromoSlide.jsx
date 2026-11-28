@@ -230,6 +230,273 @@ export const QUICK_TEMPLATES = [
 ];
 
 /**
+ * Caja de regalo 3D ilustrada de lujo: cuerpo satinado con brillo lateral,
+ * tapa sobresaliente con sombra proyectada, cintas cruzadas metálicas y
+ * moño de seda esculpido con lazos dobles, nudo central y colas en V.
+ */
+function LuxuryGiftBox({
+  x = 0,
+  y = 0,
+  scale = 1,
+  rotate = 0,
+  boxTop = '#ef4444',
+  boxBottom = '#991b1b',
+  ribbonTop = '#fef08a',
+  ribbonBottom = '#ca8a04',
+  bowShadow = '#a16207',
+  uid = 'g1'
+}) {
+  const bodyGrad = `giftBody_${uid}`;
+  const lidGrad = `giftLid_${uid}`;
+  const ribGrad = `giftRib_${uid}`;
+
+  return (
+    <g transform={`translate(${x}, ${y}) rotate(${rotate}) scale(${scale})`}>
+      <defs>
+        <linearGradient id={bodyGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={boxTop} />
+          <stop offset="55%" stopColor={boxBottom} />
+          <stop offset="100%" stopColor="#1f0808" stopOpacity="0.95" />
+        </linearGradient>
+        <linearGradient id={lidGrad} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={boxTop} />
+          <stop offset="100%" stopColor={boxBottom} />
+        </linearGradient>
+        <linearGradient id={ribGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="22%" stopColor={ribbonTop} />
+          <stop offset="75%" stopColor={ribbonBottom} />
+          <stop offset="100%" stopColor={bowShadow} />
+        </linearGradient>
+      </defs>
+
+      {/* Sombra de apoyo en el piso */}
+      <ellipse cx="60" cy="136" rx="58" ry="10" fill="rgba(0,0,0,0.45)" />
+
+      {/* Moño de seda esculpido arriba de la tapa */}
+      <g transform="translate(60, 34)">
+        {/* Lazo izquierdo */}
+        <path
+          d="M -2,0 C -14,-28 -48,-26 -44,-4 C -41,12 -16,8 -2,2 Z"
+          fill={`url(#${ribGrad})`}
+          stroke="#ffffff"
+          strokeWidth="1.5"
+        />
+        <path d="M -8,-3 C -18,-16 -35,-14 -34,-4 C -33,3 -16,2 -8,-1 Z" fill={bowShadow} opacity="0.55" />
+
+        {/* Lazo derecho */}
+        <path
+          d="M 2,0 C 14,-28 48,-26 44,-4 C 41,12 16,8 2,2 Z"
+          fill={`url(#${ribGrad})`}
+          stroke="#ffffff"
+          strokeWidth="1.5"
+        />
+        <path d="M 8,-3 C 18,-16 35,-14 34,-4 C 33,3 16,2 8,-1 Z" fill={bowShadow} opacity="0.55" />
+
+        {/* Colas de cinta cayendo en V */}
+        <path
+          d="M -4,2 L -24,24 L -15,23 L -11,31 L 0,6 Z"
+          fill={`url(#${ribGrad})`}
+        />
+        <path
+          d="M 4,2 L 24,24 L 15,23 L 11,31 L 0,6 Z"
+          fill={`url(#${ribGrad})`}
+        />
+
+        {/* Nudo 3D central */}
+        <rect x="-9" y="-7" width="18" height="14" rx="5" fill={`url(#${ribGrad})`} stroke="#ffffff" strokeWidth="1.5" />
+      </g>
+
+      {/* Cuerpo principal de la caja */}
+      <rect
+        x="12"
+        y="52"
+        width="96"
+        height="82"
+        rx="8"
+        fill={`url(#${bodyGrad})`}
+        stroke="rgba(255,255,255,0.35)"
+        strokeWidth="2"
+      />
+      {/* Brillo satinado lateral izquierdo */}
+      <rect x="18" y="56" width="14" height="74" rx="4" fill="rgba(255,255,255,0.16)" />
+
+      {/* Cinta vertical y horizontal del cuerpo */}
+      <rect x="50" y="52" width="20" height="82" fill={`url(#${ribGrad})`} />
+      <rect x="12" y="84" width="96" height="16" fill={`url(#${ribGrad})`} />
+
+      {/* Sombra proyectada debajo de la tapa */}
+      <rect x="12" y="53" width="96" height="8" fill="rgba(0,0,0,0.38)" />
+
+      {/* Tapa superior sobresaliente */}
+      <rect
+        x="6"
+        y="34"
+        width="108"
+        height="22"
+        rx="6"
+        fill={`url(#${lidGrad})`}
+        stroke="rgba(255,255,255,0.5)"
+        strokeWidth="2"
+      />
+      {/* Brillo superior de la tapa */}
+      <rect x="10" y="37" width="100" height="5" rx="2.5" fill="rgba(255,255,255,0.28)" />
+      {/* Cinta vertical en la tapa */}
+      <rect x="49" y="34" width="22" height="22" fill={`url(#${ribGrad})`} />
+    </g>
+  );
+}
+
+/**
+ * Árbol de Navidad ilustrado con follaje orgánico en 4 niveles sombreados,
+ * guirnaldas de perlas doradas, esferas 3D brillantes, macetero festivo y Estrella de Belén radiante.
+ */
+function FestiveChristmasTree({ x = 18, y = 378, scale = 1 }) {
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`}>
+      <defs>
+        <linearGradient id="pineTierLight" x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stopColor="#22c55e" />
+          <stop offset="45%" stopColor="#15803d" />
+          <stop offset="100%" stopColor="#052e16" />
+        </linearGradient>
+        <linearGradient id="pineTierDeep" x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stopColor="#16a34a" />
+          <stop offset="55%" stopColor="#166534" />
+          <stop offset="100%" stopColor="#052e16" />
+        </linearGradient>
+        <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.95" />
+          <stop offset="45%" stopColor="#facc15" stopOpacity="0.55" />
+          <stop offset="100%" stopColor="#facc15" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="baubleRed" cx="35%" cy="30%" r="65%">
+          <stop offset="0%" stopColor="#fecaca" />
+          <stop offset="35%" stopColor="#ef4444" />
+          <stop offset="100%" stopColor="#7f1d1d" />
+        </radialGradient>
+        <radialGradient id="baubleGold" cx="35%" cy="30%" r="65%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="35%" stopColor="#fde047" />
+          <stop offset="100%" stopColor="#a16207" />
+        </radialGradient>
+        <radialGradient id="baubleCyan" cx="35%" cy="30%" r="65%">
+          <stop offset="0%" stopColor="#e0f2fe" />
+          <stop offset="40%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#0369a1" />
+        </radialGradient>
+        <linearGradient id="potGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#dc2626" />
+          <stop offset="60%" stopColor="#991b1b" />
+          <stop offset="100%" stopColor="#450a0a" />
+        </linearGradient>
+      </defs>
+
+      {/* Sombra en la base */}
+      <ellipse cx="105" cy="284" rx="76" ry="12" fill="rgba(0,0,0,0.45)" />
+
+      {/* Macetero festivo rojo y dorado con tronco */}
+      <rect x="92" y="226" width="26" height="26" fill="#5c280e" />
+      <polygon points="74,244 136,244 128,282 82,282" fill="url(#potGrad)" stroke="#fde047" strokeWidth="3" />
+      <rect x="70" y="240" width="70" height="10" rx="4" fill="#facc15" />
+
+      {/* NIVEL 4 (Base ancha con ondas orgánicas de pino) */}
+      <path
+        d="M 105,132 C 72,168 38,200 10,224 Q 34,242 58,232 Q 82,248 105,236 Q 128,248 152,232 Q 176,242 200,224 C 172,200 138,168 105,132 Z"
+        fill="url(#pineTierDeep)"
+        stroke="#052e16"
+        strokeWidth="2.5"
+      />
+      {/* NIVEL 3 */}
+      <path
+        d="M 105,92 C 78,125 48,154 24,178 Q 46,194 68,184 Q 86,198 105,188 Q 124,198 142,184 Q 164,194 186,178 C 162,154 132,125 105,92 Z"
+        fill="url(#pineTierLight)"
+        stroke="#052e16"
+        strokeWidth="2"
+      />
+      {/* NIVEL 2 */}
+      <path
+        d="M 105,56 C 84,84 62,110 42,132 Q 62,146 80,137 Q 93,148 105,140 Q 117,148 130,137 Q 148,146 168,132 C 148,110 126,84 105,56 Z"
+        fill="url(#pineTierDeep)"
+        stroke="#052e16"
+        strokeWidth="2"
+      />
+      {/* NIVEL 1 (Copa superior) */}
+      <path
+        d="M 105,26 C 90,48 75,68 60,88 Q 76,98 90,91 Q 98,99 105,93 Q 112,99 120,91 Q 134,98 150,88 C 135,68 120,48 105,26 Z"
+        fill="url(#pineTierLight)"
+        stroke="#14532d"
+        strokeWidth="1.8"
+      />
+
+      {/* Guirnaldas curvas de perlas doradas envolviendo el árbol */}
+      <path
+        d="M 68,84 Q 106,108 148,92"
+        fill="none"
+        stroke="#fde047"
+        strokeWidth="3.5"
+        strokeDasharray="2 7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 48,130 Q 105,164 168,136"
+        fill="none"
+        stroke="#fde047"
+        strokeWidth="4"
+        strokeDasharray="2 8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 28,182 Q 105,224 184,186"
+        fill="none"
+        stroke="#fde047"
+        strokeWidth="4.5"
+        strokeDasharray="2 9"
+        strokeLinecap="round"
+      />
+
+      {/* Esferas 3D con brillo especular */}
+      <circle cx="90" cy="76" r="7.5" fill="url(#baubleRed)" />
+      <circle cx="122" cy="82" r="6.5" fill="url(#baubleGold)" />
+
+      <circle cx="72" cy="118" r="8.5" fill="url(#baubleGold)" />
+      <circle cx="108" cy="124" r="9" fill="url(#baubleRed)" />
+      <circle cx="140" cy="118" r="7.5" fill="url(#baubleCyan)" />
+
+      <circle cx="52" cy="166" r="9.5" fill="url(#baubleRed)" />
+      <circle cx="92" cy="172" r="8.5" fill="url(#baubleCyan)" />
+      <circle cx="128" cy="168" r="9.5" fill="url(#baubleGold)" />
+      <circle cx="158" cy="164" r="8" fill="url(#baubleRed)" />
+
+      <circle cx="38" cy="214" r="10" fill="url(#baubleGold)" />
+      <circle cx="78" cy="218" r="10.5" fill="url(#baubleRed)" />
+      <circle cx="118" cy="220" r="9.5" fill="url(#baubleGold)" />
+      <circle cx="152" cy="216" r="10" fill="url(#baubleCyan)" />
+      <circle cx="176" cy="210" r="8.5" fill="url(#baubleRed)" />
+
+      {/* Luceritos cálidos titilando sobre las ramas */}
+      <g className="animate-twinkle" fill="#fef9c3">
+        <circle cx="105" cy="56" r="4" />
+        <circle cx="84" cy="102" r="4.5" />
+        <circle cx="128" cy="146" r="4.5" />
+        <circle cx="64" cy="194" r="5" />
+        <circle cx="142" cy="196" r="4.5" />
+      </g>
+
+      {/* Halo luminoso y Estrella de Belén de 8 puntas en la cima */}
+      <circle cx="105" cy="22" r="36" fill="url(#starGlow)" className="animate-twinkle" />
+      <polygon
+        points="105,-6 111,14 132,14 115,25 121,45 105,33 89,45 95,25 78,14 99,14"
+        fill="#fde047"
+        stroke="#ffffff"
+        strokeWidth="2"
+      />
+      <polygon points="105,4 109,18 122,22 109,26 105,39 101,26 88,22 101,18" fill="#ffffff" />
+    </g>
+  );
+}
+
+/**
  * Escenografía televisiva completa por motivo (100% SVG vectorial offline de alto contraste).
  * Diseñada en los márgenes laterales/esquinas para enmarcar el anuncio con fuerza visual
  * desde 6+ metros sin obstaculizar jamás el título ni el precio central.
@@ -250,7 +517,7 @@ function SeasonalScenography({ tema }) {
           style={{ background: 'radial-gradient(circle, #fde047 0%, rgba(220,38,38,0.2) 45%, transparent 70%)' }}
         />
 
-        <svg viewBox="0 0 1280 720" preserveAspectRatio="none" className="w-full h-full">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
           {/* Guirnaldas superiores de pino */}
           <path
             d="M -20,10 Q 160,95 340,18 Q 500,85 640,16 Q 780,85 940,18 Q 1120,95 1300,10 L 1300,-10 L -20,-10 Z"
@@ -332,47 +599,58 @@ function SeasonalScenography({ tema }) {
             <text x="1225" y="95" fontSize="36">❄</text>
           </g>
 
-          {/* Árbol de Navidad Ilustrado Esquina Inferior Izquierda */}
-          <g transform="translate(22, 415)">
-            {/* Tronco */}
-            <rect x="74" y="205" width="28" height="36" rx="4" fill="#78350f" />
-            {/* Capas de pino */}
-            <polygon points="88,28 18,125 158,125" fill="#15803d" stroke="#fde047" strokeWidth="3" />
-            <polygon points="88,78 8,175 168,175" fill="#166534" stroke="#fde047" strokeWidth="3" />
-            <polygon points="88,125 -2,215 178,215" fill="#14532d" stroke="#fde047" strokeWidth="3" />
-            {/* Estrella de Belén en la punta */}
-            <polygon
-              points="88,0 95,18 115,18 99,29 105,48 88,37 71,48 77,29 61,18 81,18"
-              fill="#fde047"
-              stroke="#ffffff"
-              strokeWidth="2"
-            />
-            {/* Bolitas del árbol */}
-            <circle cx="72" cy="105" r="8" fill="#ef4444" />
-            <circle cx="106" cy="115" r="7" fill="#fde047" />
-            <circle cx="55" cy="158" r="9" fill="#fde047" />
-            <circle cx="95" cy="152" r="8" fill="#38bdf8" />
-            <circle cx="125" cy="165" r="8" fill="#ef4444" />
-            <circle cx="42" cy="198" r="8" fill="#ef4444" />
-            <circle cx="88" cy="195" r="9" fill="#fde047" />
-            <circle cx="136" cy="196" r="8" fill="#22c55e" />
-          </g>
+          {/* Árbol de Navidad 3D Refinado + Regalo de Pie en Esquina Inferior Izquierda */}
+          <FestiveChristmasTree x={10} y={366} scale={1.02} />
+          <LuxuryGiftBox
+            uid="navLeft"
+            x={152}
+            y={558}
+            scale={0.68}
+            rotate={4}
+            boxTop="#facc15"
+            boxBottom="#b45309"
+            ribbonTop="#fca5a5"
+            ribbonBottom="#b91c1c"
+            bowShadow="#7f1d1d"
+          />
 
-          {/* Cajas de Regalo con Moño Dorado Esquina Inferior Derecha */}
-          <g transform="translate(1075, 500)">
-            {/* Regalo Grande Rojo */}
-            <rect x="65" y="45" width="110" height="95" rx="10" fill="#dc2626" stroke="#fde047" strokeWidth="4" />
-            <rect x="110" y="45" width="20" height="95" fill="#fde047" />
-            <rect x="65" y="83" width="110" height="18" fill="#fde047" />
-            <ellipse cx="106" cy="38" rx="22" ry="12" fill="none" stroke="#fde047" strokeWidth="7" transform="rotate(-18 106 38)" />
-            <ellipse cx="134" cy="38" rx="22" ry="12" fill="none" stroke="#fde047" strokeWidth="7" transform="rotate(18 134 38)" />
-
-            {/* Regalo Chico Verde Adelante */}
-            <rect x="8" y="75" width="78" height="68" rx="8" fill="#15803d" stroke="#ffffff" strokeWidth="3" />
-            <rect x="40" y="75" width="14" height="68" fill="#fde047" />
-            <rect x="8" y="102" width="78" height="14" fill="#fde047" />
-            <circle cx="47" cy="70" r="10" fill="#ef4444" stroke="#fde047" strokeWidth="3" />
-          </g>
+          {/* Trío de Cajas de Regalo 3D Escalonadas en Esquina Inferior Derecha */}
+          <LuxuryGiftBox
+            uid="navRightBack"
+            x={1132}
+            y={484}
+            scale={1.08}
+            rotate={2}
+            boxTop="#ef4444"
+            boxBottom="#991b1b"
+            ribbonTop="#fef08a"
+            ribbonBottom="#ca8a04"
+            bowShadow="#854d0e"
+          />
+          <LuxuryGiftBox
+            uid="navRightMid"
+            x={1048}
+            y={528}
+            scale={0.86}
+            rotate={-4}
+            boxTop="#22c55e"
+            boxBottom="#14532d"
+            ribbonTop="#fef08a"
+            ribbonBottom="#eab308"
+            bowShadow="#a16207"
+          />
+          <LuxuryGiftBox
+            uid="navRightFront"
+            x={1126}
+            y={566}
+            scale={0.64}
+            rotate={5}
+            boxTop="#fef08a"
+            boxBottom="#ca8a04"
+            ribbonTop="#f87171"
+            ribbonBottom="#b91c1c"
+            bowShadow="#7f1d1d"
+          />
         </svg>
       </div>
     );
@@ -393,7 +671,7 @@ function SeasonalScenography({ tema }) {
           }}
         />
 
-        <svg viewBox="0 0 1280 720" preserveAspectRatio="none" className="w-full h-full">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
           {/* Telaraña Esquina Superior Izquierda (Bien visible) */}
           <g stroke="#fed7aa" strokeWidth="3" fill="none" opacity="0.75">
             <line x1="0" y1="0" x2="290" y2="15" />
@@ -606,7 +884,7 @@ function SeasonalScenography({ tema }) {
   if (tema === 'especial') {
     return (
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-[1]">
-        <svg viewBox="0 0 1280 720" preserveAspectRatio="none" className="w-full h-full">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
           {/* Serpentinas y Confeti de fiesta bien notorios */}
           <g className="animate-snow-1">
             <rect x="70" y="90" width="18" height="8" rx="3" fill="#fde047" transform="rotate(25 70 90)" />
@@ -623,20 +901,56 @@ function SeasonalScenography({ tema }) {
             <text x="1155" y="430">★</text>
           </g>
 
-          {/* Caja de Regalo de Lujo Izquierda */}
-          <g transform="translate(30, 495)">
-            <rect x="15" y="45" width="105" height="92" rx="12" fill="#fde047" stroke="#ffffff" strokeWidth="4" />
-            <rect x="57" y="45" width="20" height="92" fill="#be185d" />
-            <rect x="15" y="82" width="105" height="18" fill="#be185d" />
-            <ellipse cx="52" cy="36" rx="22" ry="12" fill="none" stroke="#ffffff" strokeWidth="7" transform="rotate(-18 52 36)" />
-            <ellipse cx="82" cy="36" rx="22" ry="12" fill="none" stroke="#ffffff" strokeWidth="7" transform="rotate(18 82 36)" />
-          </g>
+          {/* Cajas de Regalo 3D de Lujo en Ambas Esquinas Inferiores */}
+          <LuxuryGiftBox
+            uid="espLeftBig"
+            x={24}
+            y={494}
+            scale={1.05}
+            rotate={-3}
+            boxTop="#fde047"
+            boxBottom="#ca8a04"
+            ribbonTop="#fbcfe8"
+            ribbonBottom="#be185d"
+            bowShadow="#831843"
+          />
+          <LuxuryGiftBox
+            uid="espLeftSmall"
+            x={116}
+            y={548}
+            scale={0.72}
+            rotate={5}
+            boxTop="#f472b6"
+            boxBottom="#9d174d"
+            ribbonTop="#fef9c3"
+            ribbonBottom="#eab308"
+            bowShadow="#854d0e"
+          />
 
-          {/* Corazón / Destello de celebración Derecha */}
-          <g transform="translate(1110, 490)">
-            <circle cx="65" cy="70" r="56" fill="#fdf2f8" stroke="#fde047" strokeWidth="5" />
-            <text x="65" y="90" textAnchor="middle" fontSize="58">🎁</text>
-          </g>
+          <LuxuryGiftBox
+            uid="espRightBig"
+            x={1126}
+            y={492}
+            scale={1.05}
+            rotate={3}
+            boxTop="#ec4899"
+            boxBottom="#831843"
+            ribbonTop="#fef08a"
+            ribbonBottom="#ca8a04"
+            bowShadow="#854d0e"
+          />
+          <LuxuryGiftBox
+            uid="espRightSmall"
+            x={1056}
+            y={550}
+            scale={0.7}
+            rotate={-5}
+            boxTop="#fef08a"
+            boxBottom="#ca8a04"
+            ribbonTop="#f472b6"
+            ribbonBottom="#be185d"
+            bowShadow="#831843"
+          />
         </svg>
       </div>
     );
