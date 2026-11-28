@@ -720,6 +720,33 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     );
   }
 
+  if (data?.planStatus === 'suspended' || data?.suspended) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 text-center text-white">
+        <div className="w-full max-w-md bg-gray-900 border-2 border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center">
+            <Lock className="w-8 h-8 text-red-400" />
+          </div>
+          <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-300 text-[11px] font-black uppercase tracking-widest">
+            Cuenta Suspendida
+          </span>
+          <h2 className="text-2xl font-black text-white uppercase">{storeName}</h2>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            Tu suscripción se encuentra temporalmente suspendida y la pantalla de TV fue deshabilitada.
+            Contactá al administrador para reactivar tu servicio sin perder tus ofertas guardadas.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-2 w-full py-3 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-black uppercase tracking-wider text-gray-200 transition"
+          >
+            Verificar estado nuevamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (loading || !data) {
     return (
       <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center text-white">

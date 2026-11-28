@@ -672,13 +672,13 @@ class StoreRepository {
     const isSuspended = store.planStatus === 'suspended';
     const isPastDue = store.planStatus === 'past_due';
 
-    const latestTime = isComercio
+    const latestTime = isComercio || isSuspended
       ? store.updatedAt
       : new Date(store.updatedAt || 0).getTime() >= new Date(draws.updatedAt || 0).getTime()
       ? store.updatedAt
       : draws.updatedAt;
 
-    const effectiveActiveScreens = isComercio
+    const effectiveActiveScreens = isComercio || isSuspended
       ? {
           quinielaVespertina: false,
           tombolaVespertina: false,
@@ -691,7 +691,7 @@ class StoreRepository {
 
     const nowMs = Date.now();
     const freshCommand =
-      store.lastCommand && store.lastCommand.id && nowMs - Number(store.lastCommand.id) < 8000
+      !isSuspended && store.lastCommand && store.lastCommand.id && nowMs - Number(store.lastCommand.id) < 8000
         ? store.lastCommand
         : null;
 
@@ -700,27 +700,30 @@ class StoreRepository {
       storeType: resolvedType,
       nombreComercio: store.nombreComercio || DEFAULT_STORE_NAME,
       planStatus: store.planStatus || 'active',
-      isPaused: Boolean(store.isPaused),
+      suspended: isSuspended,
+      isPaused: isSuspended ? true : Boolean(store.isPaused),
       configUpdatedAt: store.configUpdatedAt || null,
       updatedAt: latestTime || new Date().toISOString(),
       rotationSeconds: store.rotationSeconds || (isComercio ? 20 : 60),
       activeScreens: effectiveActiveScreens,
-      fechaGeneral: draws.fechaGeneral || '',
-      quinielaVespertina: draws.quinielaVespertina,
-      tombolaVespertina: draws.tombolaVespertina,
-      quinielaNocturna: draws.quinielaNocturna,
-      tombolaNocturna: draws.tombolaNocturna,
-      cincoDeOro: {
-        ...draws.cincoDeOro,
-        tema: store.cincoDeOroTema || draws.cincoDeOro?.tema || 'blue'
-      },
+      fechaGeneral: isSuspended ? '' : draws.fechaGeneral || '',
+      quinielaVespertina: isSuspended ? { fecha: '', numeros: [] } : draws.quinielaVespertina,
+      tombolaVespertina: isSuspended ? { fecha: '', numeros: [] } : draws.tombolaVespertina,
+      quinielaNocturna: isSuspended ? { fecha: '', numeros: [] } : draws.quinielaNocturna,
+      tombolaNocturna: isSuspended ? { fecha: '', numeros: [] } : draws.tombolaNocturna,
+      cincoDeOro: isSuspended
+        ? { pozoOro: '$ 0', pozoRevancha: '$ 0', proximoSorteo: '', tema: 'blue' }
+        : {
+            ...draws.cincoDeOro,
+            tema: store.cincoDeOroTema || draws.cincoDeOro?.tema || 'blue'
+          },
       promociones: isSuspended
         ? []
         : isPastDue
         ? (store.promociones || []).slice(0, 1)
         : store.promociones || [],
       mediosPago: isSuspended
-        ? { ...(store.mediosPago || {}), enabled: false }
+        ? { enabled: false }
         : store.mediosPago || { enabled: false },
       lastCommand: freshCommand
     };

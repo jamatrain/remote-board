@@ -159,6 +159,10 @@ export function reconcileData(serverData, localData) {
   if (!localData) return { dataToUse: serverData, shouldRepopulateServer: false };
   if (!serverData) return { dataToUse: localData, shouldRepopulateServer: true };
 
+  if (serverData.planStatus === 'suspended' || serverData.suspended) {
+    return { dataToUse: serverData, shouldRepopulateServer: false };
+  }
+
   if (serverData.storeSlug && localData.storeSlug && serverData.storeSlug !== localData.storeSlug) {
     return { dataToUse: serverData, shouldRepopulateServer: false };
   }

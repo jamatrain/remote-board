@@ -179,6 +179,11 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
         const res = await fetch(`${apiBase}/data?${qs.toString()}`, { signal: controller.signal });
         clearTimeout(timeoutId);
         if (res.status === 404) {
+          try {
+            localStorage.removeItem(cacheKey);
+          } catch {
+            // ignore
+          }
           setStoreNotFound(true);
           return;
         }
@@ -231,6 +236,15 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
         eventSource.onmessage = (event) => {
           try {
             const payload = JSON.parse(event.data);
+            if (payload && payload._type === 'deleted') {
+              try {
+                localStorage.removeItem(cacheKey);
+              } catch {
+                // ignore
+              }
+              setStoreNotFound(true);
+              return;
+            }
             if (payload && payload._type === 'control') {
               executeControlCommand(payload);
               return;
@@ -499,6 +513,31 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
         <p className="text-gray-300 max-w-lg">
           El identificador <code className="text-yellow-300 font-mono">{storeSlug}</code> aún no fue dado de alta en la plataforma.
         </p>
+      </div>
+    );
+  }
+
+  if (data?.planStatus === 'suspended' || data?.suspended) {
+    return (
+      <div className="w-screen h-screen bg-gradient-to-br from-slate-950 via-red-950/40 to-slate-950 flex flex-col items-center justify-center text-white p-8 text-center font-sans select-none">
+        <div className="max-w-2xl w-full bg-slate-900/90 border-2 border-red-500/50 rounded-3xl p-10 shadow-2xl flex flex-col items-center gap-5">
+          <div className="w-20 h-20 rounded-2xl bg-red-500/20 border border-red-500/50 flex items-center justify-center text-4xl">
+            ⛔
+          </div>
+          <span className="px-4 py-1 rounded-full bg-red-500/20 border border-red-400/40 text-red-300 text-xs font-black uppercase tracking-[0.2em]">
+            Pantalla Deshabilitada
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
+            Servicio Suspendido
+          </h2>
+          <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+            La pantalla de <span className="font-bold text-white">{storeName}</span> se encuentra temporalmente inactiva.
+            Contactá al administrador para regularizar tu suscripción y reactivar la cartelera automáticamente.
+          </p>
+          <div className="mt-2 px-4 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-400">
+            ID de pantalla: {storeSlug}
+          </div>
+        </div>
       </div>
     );
   }

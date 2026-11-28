@@ -107,13 +107,38 @@ function broadcastStoreControl(slug, command) {
   });
 }
 
+function broadcastStoreDeleted(slug) {
+  const clean = normalizeSlug(slug);
+  const room = sseRooms.get(clean);
+  if (!room || room.size === 0) return;
+
+  const payload = `data: ${JSON.stringify({ _type: 'deleted', storeSlug: clean })}\n\n`;
+  room.forEach((client) => {
+    try {
+      client.res.write(payload);
+      client.res.end();
+    } catch (e) {
+      // ignore
+    }
+  });
+  sseRooms.delete(clean);
+}
+
 // ============================================================================
 // MIDDLEWARES DE SEGURIDAD (PIN POR COMERCIO & MASTER KEY SUPERADMIN)
 // ============================================================================
 function verifyStorePinMiddleware(req, res, next) {
   const slug = resolveRequestSlug(req);
-  if (!storeRepository.hasStore(slug)) {
+  const store = storeRepository.getStore(slug);
+  if (!store) {
     return res.status(404).json({ success: false, error: `Comercio '${slug}' no registrado` });
+  }
+  if (store.planStatus === 'suspended') {
+    return res.status(403).json({
+      success: false,
+      code: 'ACCOUNT_SUSPENDED',
+      error: 'Esta cuenta se encuentra suspendida. Contactá al soporte para reactivar el servicio.'
+    });
   }
   const providedPin = req.headers['x-admin-pin'] || req.body?.adminPin || req.query?.pin;
   if (!storeRepository.verifyStorePin(slug, providedPin)) {
@@ -356,10 +381,12 @@ app.patch('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, (req, res
 
 app.delete('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, (req, res) => {
   try {
-    const deleted = storeRepository.deleteStore(req.params.slug);
+    const slug = normalizeSlug(req.params.slug);
+    const deleted = storeRepository.deleteStore(slug);
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Comercio no encontrado' });
     }
+    broadcastStoreDeleted(slug);
     res.json({ success: true });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
