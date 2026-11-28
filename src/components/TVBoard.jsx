@@ -4,10 +4,17 @@ import { QuinielaSlide } from './slides/QuinielaSlide';
 import { CincoDeOroSlide } from './slides/CincoDeOroSlide';
 import { CincoDeOroSorteoSlide } from './slides/CincoDeOroSorteoSlide';
 import { PromoSlide } from './slides/PromoSlide';
+import {
+  DEFAULT_STORE_SLUG,
+  DEFAULT_STORE_NAME,
+  getStoreApiBase,
+  getStoreAdminPath,
+  getTvOfflineCacheKey
+} from '../utils/storeContext';
 import { Maximize, Minimize, SkipForward, SkipBack, Pause, Play, ChevronRight, ChevronLeft } from 'lucide-react';
 
-// Datos de contingencia para que el TV jamás quede colgado en pantalla de carga si Render duerme
 const DEFAULT_FALLBACK_DATA = {
+  nombreComercio: DEFAULT_STORE_NAME,
   fechaGeneral: '',
   activeScreens: {
     quinielaVespertina: true,
@@ -25,42 +32,61 @@ const DEFAULT_FALLBACK_DATA = {
   promociones: []
 };
 
-export function TVBoard() {
-  // Load initially from offline cache or fallback so TV never starts blank or stuck
+export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
+  const apiBase = getStoreApiBase(storeSlug);
+  const cacheKey = getTvOfflineCacheKey(storeSlug);
+  const adminPath = getStoreAdminPath(storeSlug);
+
+  const [storeNotFound, setStoreNotFound] = useState(false);
   const [data, setData] = useState(() => {
     try {
-      const cached = localStorage.getItem('kb_tv_offline_data');
+      const cached = localStorage.getItem(cacheKey);
       if (cached) return JSON.parse(cached);
     } catch (e) {
       // ignore
     }
-    return DEFAULT_FALLBACK_DATA;
+    return {
+      ...DEFAULT_FALLBACK_DATA,
+      nombreComercio:
+        storeSlug === DEFAULT_STORE_SLUG
+          ? DEFAULT_STORE_NAME
+          : storeSlug.replace(/-/g, ' ').toUpperCase()
+    };
   });
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [connected, setConnected] = useState(true);
+  const [connected, setConnected] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [syncToast, setSyncToast] = useState(false);
 
   const slidesCountRef = useRef(1);
   const lastProcessedCmdIdRef = useRef(null);
+  const lastUpdatedAtRef = useRef(data?.updatedAt || '');
 
-  // Helper to persist data to localStorage
   const updateDataWithCache = (newData) => {
-    if (!newData) return;
+    if (!newData || newData._unchanged) return;
+    const changed = newData.updatedAt && newData.updatedAt !== lastUpdatedAtRef.current;
+    if (newData.updatedAt) {
+      lastUpdatedAtRef.current = newData.updatedAt;
+    }
     setData(newData);
+    setStoreNotFound(false);
     if (typeof newData.isPaused === 'boolean') {
       setIsPaused(newData.isPaused);
     }
     try {
-      localStorage.setItem('kb_tv_offline_data', JSON.stringify(newData));
+      localStorage.setItem(cacheKey, JSON.stringify(newData));
+      if (changed) {
+        setSyncToast(true);
+        setTimeout(() => setSyncToast(false), 4500);
+      }
     } catch (e) {
       console.warn('Error saving offline cache:', e);
     }
   };
 
-  // Safe executor for remote commands (from SSE or Polling fallback)
   const executeControlCommand = (cmd) => {
     if (!cmd || !cmd.action) return;
     if (cmd.id && lastProcessedCmdIdRef.current === cmd.id) return;
@@ -92,19 +118,36 @@ export function TVBoard() {
     }
   };
 
-  // Load initial data and connect to SSE
   useEffect(() => {
     let eventSource = null;
     let fallbackInterval = null;
 
     const fetchData = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setConnected(false);
+        return;
+      }
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
-        const res = await fetch('/api/data?t=' + Date.now(), { signal: controller.signal });
+        const qs = new URLSearchParams({
+          client: 'tv',
+          since: lastUpdatedAtRef.current || '',
+          cmdId: lastProcessedCmdIdRef.current ? String(lastProcessedCmdIdRef.current) : '',
+          t: String(Date.now())
+        });
+        const res = await fetch(`${apiBase}/data?${qs.toString()}`, { signal: controller.signal });
         clearTimeout(timeoutId);
+        if (res.status === 404) {
+          setStoreNotFound(true);
+          return;
+        }
         if (res.ok) {
           const json = await res.json();
+          if (json._unchanged) {
+            setConnected(true);
+            return;
+          }
           if (json.lastCommand) {
             executeControlCommand(json.lastCommand);
           }
@@ -119,7 +162,6 @@ export function TVBoard() {
 
     fetchData();
 
-    // Re-fetch immediately when network is reconnected (e.g. hotspot turned on)
     const handleOnline = () => {
       setConnected(true);
       fetchData();
@@ -133,7 +175,6 @@ export function TVBoard() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    // Connect to Server-Sent Events (SSE)
     const connectSSE = () => {
       if (typeof window === 'undefined' || !('EventSource' in window)) {
         return;
@@ -141,7 +182,7 @@ export function TVBoard() {
 
       try {
         if (eventSource) eventSource.close();
-        eventSource = new EventSource('/api/events');
+        eventSource = new EventSource(`${apiBase}/events`);
 
         eventSource.onopen = () => {
           setConnected(true);
@@ -150,14 +191,10 @@ export function TVBoard() {
         eventSource.onmessage = (event) => {
           try {
             const payload = JSON.parse(event.data);
-            
-            // Check if this is a remote control command from iPhone
             if (payload && payload._type === 'control') {
               executeControlCommand(payload);
               return;
             }
-
-            // Normal data update: save to cache and update state
             updateDataWithCache(payload);
             setConnected(true);
           } catch (e) {
@@ -178,8 +215,6 @@ export function TVBoard() {
     };
 
     connectSSE();
-
-    // High-responsiveness fallback polling (every 3s) so remote controls always work
     fallbackInterval = setInterval(fetchData, 3000);
 
     return () => {
@@ -188,15 +223,17 @@ export function TVBoard() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [storeSlug, apiBase]);
 
-  // Build the list of active slides
+  const storeName =
+    data?.nombreComercio ||
+    (storeSlug === DEFAULT_STORE_SLUG ? DEFAULT_STORE_NAME : storeSlug.replace(/-/g, ' ').toUpperCase());
+
   const slides = [];
   if (data) {
     const active = data.activeScreens || {};
     const fecha = data.fechaGeneral || '';
 
-    // 1. Quiniela Vespertina
     if (active.quinielaVespertina !== false) {
       slides.push({
         id: 'quinielaVespertina',
@@ -206,12 +243,12 @@ export function TVBoard() {
             turno="VESPERTINA"
             fecha={data.quinielaVespertina?.fecha || fecha}
             numeros={data.quinielaVespertina?.numeros || []}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 2. Tómbola Vespertina
     if (active.tombolaVespertina !== false) {
       slides.push({
         id: 'tombolaVespertina',
@@ -221,12 +258,12 @@ export function TVBoard() {
             turno="VESPERTINA"
             fecha={data.tombolaVespertina?.fecha || fecha}
             numeros={data.tombolaVespertina?.numeros || []}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 3. Quiniela Nocturna
     if (active.quinielaNocturna !== false) {
       slides.push({
         id: 'quinielaNocturna',
@@ -236,12 +273,12 @@ export function TVBoard() {
             turno="NOCTURNA"
             fecha={data.quinielaNocturna?.fecha || fecha}
             numeros={data.quinielaNocturna?.numeros || []}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 4. Tómbola Nocturna
     if (active.tombolaNocturna !== false) {
       slides.push({
         id: 'tombolaNocturna',
@@ -251,12 +288,12 @@ export function TVBoard() {
             turno="NOCTURNA"
             fecha={data.tombolaNocturna?.fecha || fecha}
             numeros={data.tombolaNocturna?.numeros || []}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 5. 5 de Oro Sorteo (Bolillas Doradas oficiales)
     if (active.cincoDeOroSorteo !== false) {
       slides.push({
         id: 'cincoDeOroSorteo',
@@ -274,12 +311,12 @@ export function TVBoard() {
             pozoRevancha={data.cincoDeOro?.pozoRevancha || '$ 0'}
             proximoSorteo={data.cincoDeOro?.proximoSorteo || ''}
             tema={data.cincoDeOro?.tema || 'blue'}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 6. 5 de Oro Pozos
     if (active.cincoDeOro !== false) {
       const cOroTema = data.cincoDeOro?.tema || 'blue';
       slides.push({
@@ -292,19 +329,19 @@ export function TVBoard() {
             pozoRevancha={data.cincoDeOro?.pozoRevancha}
             proximoSorteo={data.cincoDeOro?.proximoSorteo}
             tema={cOroTema}
+            storeName={storeName}
           />
         )
       });
     }
 
-    // 6. Promotional Slides for "Kiosko Belvedere"
     if (Array.isArray(data.promociones)) {
       data.promociones.forEach((promo, idx) => {
         if (promo && promo.active !== false) {
           slides.push({
             id: promo.id || `promo-${idx}`,
-            title: `Kiosko: ${promo.titulo || 'Oferta'}`,
-            component: <PromoSlide promo={promo} />
+            title: `${storeName}: ${promo.titulo || 'Oferta'}`,
+            component: <PromoSlide promo={promo} storeName={storeName} />
           });
         }
       });
@@ -312,10 +349,8 @@ export function TVBoard() {
   }
 
   slidesCountRef.current = Math.max(1, slides.length);
-
   const durationSec = Math.max(5, parseInt(data?.rotationSeconds, 10) || 60);
 
-  // Rotation Timer
   useEffect(() => {
     if (slides.length <= 1 || isPaused) {
       setProgress(0);
@@ -344,7 +379,6 @@ export function TVBoard() {
     }
   }, [slides.length, currentSlideIndex]);
 
-  // Safe manual navigation controls
   const handleNext = () => {
     setCurrentSlideIndex((prev) => (prev + 1) % (slides.length || 1));
     setProgress(0);
@@ -355,13 +389,11 @@ export function TVBoard() {
     setProgress(0);
   };
 
-  // 100% resilient cross-browser Fullscreen toggle (never throws)
   const toggleFullscreen = () => {
     try {
       const doc = window.document;
       if (!doc) return;
       const el = doc.documentElement;
-
       const isFS = !!(doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement);
 
       if (!isFS) {
@@ -369,9 +401,7 @@ export function TVBoard() {
         if (typeof fn === 'function') {
           try {
             const res = fn.call(el);
-            if (res && typeof res.catch === 'function') {
-              res.catch(() => {});
-            }
+            if (res && typeof res.catch === 'function') res.catch(() => {});
           } catch (e) {
             console.warn('Native requestFullscreen caught:', e);
           }
@@ -382,9 +412,7 @@ export function TVBoard() {
         if (typeof exitFn === 'function') {
           try {
             const res = exitFn.call(doc);
-            if (res && typeof res.catch === 'function') {
-              res.catch(() => {});
-            }
+            if (res && typeof res.catch === 'function') res.catch(() => {});
           } catch (e) {
             console.warn('Native exitFullscreen caught:', e);
           }
@@ -396,14 +424,11 @@ export function TVBoard() {
     }
   };
 
-  // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'ArrowRight') {
-        handleNext();
-      } else if (e.key === 'ArrowLeft') {
-        handlePrev();
-      } else if (e.key === ' ') {
+      if (e.key === 'ArrowRight') handleNext();
+      else if (e.key === 'ArrowLeft') handlePrev();
+      else if (e.key === ' ') {
         e.preventDefault();
         setIsPaused((p) => !p);
       } else if (e.key === 'f' || e.key === 'F') {
@@ -414,6 +439,17 @@ export function TVBoard() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [slides.length]);
+
+  if (storeNotFound) {
+    return (
+      <div className="w-screen h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-8 text-center font-sans">
+        <h2 className="text-3xl font-black text-yellow-400 mb-2 uppercase">Comercio No Registrado</h2>
+        <p className="text-gray-300 max-w-lg">
+          El identificador <code className="text-yellow-300 font-mono">{storeSlug}</code> aún no fue dado de alta en la plataforma.
+        </p>
+      </div>
+    );
+  }
 
   if (!data) {
     return (
@@ -428,7 +464,7 @@ export function TVBoard() {
     return (
       <div className="w-screen h-screen bg-gray-900 flex flex-col items-center justify-center text-white p-8 text-center font-sans">
         <h2 className="text-3xl font-black text-yellow-400 mb-2">No hay pantallas activas</h2>
-        <p className="text-gray-300">Activa al menos una pantalla de sorteo o una oferta desde el panel de control (/admin).</p>
+        <p className="text-gray-300">Activa al menos una pantalla de sorteo o una oferta desde el panel de control ({adminPath}).</p>
       </div>
     );
   }
@@ -437,16 +473,13 @@ export function TVBoard() {
 
   return (
     <div className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden select-none">
-      
       <div className="relative w-full h-full flex flex-col overflow-hidden">
-        
-        {/* Subtle Progress Bar on top showing countdown to next slide */}
         {slides.length > 1 && (
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-black/40 z-50">
             <div
               className={`h-full transition-all duration-200 ease-linear ${
-                isPaused 
-                  ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)]' 
+                isPaused
+                  ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)]'
                   : 'bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.9)]'
               }`}
               style={{ width: isPaused ? '100%' : `${progress}%` }}
@@ -454,7 +487,12 @@ export function TVBoard() {
           </div>
         )}
 
-        {/* Clear Pause Indicator Badge on screen */}
+        {syncToast && (
+          <div className="absolute top-4 left-4 z-50 flex items-center gap-2 bg-emerald-500 text-black font-black text-xs sm:text-sm px-4 py-1.5 rounded-full shadow-2xl border-2 border-white">
+            <span>✅ Cartelera Sincronizada • Lista para operar sin Wi-Fi</span>
+          </div>
+        )}
+
         {isPaused && (
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-amber-500/95 text-black font-black text-xs sm:text-sm px-4 py-1.5 rounded-full shadow-2xl border-2 border-white animate-pulse">
             <Pause className="w-4 h-4 fill-black" />
@@ -462,7 +500,6 @@ export function TVBoard() {
           </div>
         )}
 
-        {/* Floating Quick On-Screen TV Controls: Hidden by default, reveals on hover */}
         <div className="absolute top-0 right-0 p-3 z-50 group">
           <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300 flex items-center gap-2 bg-black/85 px-3 py-1.5 rounded-xl border border-white/30 shadow-2xl">
             {(!connected || isPaused) && (
@@ -475,27 +512,24 @@ export function TVBoard() {
               {activeSlide.title} ({currentSlideIndex + 1}/{slides.length})
             </span>
 
-            {/* Botón manual Anterior */}
             <button
-              onClick={handlePrev}
+              onClick={() => handlePrev()}
               className="p-1.5 hover:bg-white/20 active:bg-white/30 text-white rounded-lg transition"
               title="Pantalla Anterior"
             >
               <SkipBack className="w-4 h-4" />
             </button>
 
-            {/* Botón manual Pausar / Reanudar */}
             <button
               onClick={() => setIsPaused(p => !p)}
               className="p-1.5 hover:bg-white/20 active:bg-white/30 text-yellow-400 rounded-lg transition"
-              title={isPaused ? "Reanudar giro automático" : "Pausar giro"}
+              title={isPaused ? 'Reanudar giro automático' : 'Pausar giro'}
             >
               {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
 
-            {/* Botón manual Siguiente */}
             <button
-              onClick={handleNext}
+              onClick={() => handleNext()}
               className="flex items-center gap-1 py-1 px-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-lg text-xs font-black shadow transition"
               title="Siguiente Pantalla"
             >
@@ -503,9 +537,8 @@ export function TVBoard() {
               <SkipForward className="w-3.5 h-3.5" />
             </button>
 
-            {/* Botón Pantalla Completa seguro */}
             <button
-              onClick={toggleFullscreen}
+              onClick={() => toggleFullscreen()}
               className="p-1.5 hover:bg-white/20 active:bg-white/30 text-cyan-300 rounded-lg transition ml-1"
               title="Pantalla Completa"
             >
@@ -514,10 +547,9 @@ export function TVBoard() {
           </div>
         </div>
 
-        {/* Big On-Screen Next Arrow: Hidden by default, reveals when hovering near the right edge */}
         <div className="absolute right-0 top-0 bottom-0 w-24 z-40 flex items-center justify-end pr-3 group pointer-events-auto">
           <button
-            onClick={handleNext}
+            onClick={() => handleNext()}
             className="opacity-0 group-hover:opacity-100 p-3 bg-black/60 hover:bg-black/90 active:scale-95 text-yellow-300 rounded-full border border-yellow-400/60 shadow-2xl transition-all duration-300"
             title="Avanzar a la siguiente pantalla"
           >
@@ -525,10 +557,9 @@ export function TVBoard() {
           </button>
         </div>
 
-        {/* Big On-Screen Prev Arrow: Hidden by default, reveals when hovering near the left edge */}
         <div className="absolute left-0 top-0 bottom-0 w-24 z-40 flex items-center justify-start pl-3 group pointer-events-auto">
           <button
-            onClick={handlePrev}
+            onClick={() => handlePrev()}
             className="opacity-0 group-hover:opacity-100 p-3 bg-black/60 hover:bg-black/90 active:scale-95 text-yellow-300 rounded-full border border-yellow-400/60 shadow-2xl transition-all duration-300"
             title="Volver a la pantalla anterior"
           >
@@ -536,7 +567,6 @@ export function TVBoard() {
           </button>
         </div>
 
-        {/* Current Active Slide */}
         <div key={activeSlide.id} className="w-full h-full">
           {activeSlide.component}
         </div>

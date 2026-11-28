@@ -1,0 +1,652 @@
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..', '..');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+const LEGACY_BOARD_FILE = path.join(DATA_DIR, 'board-data.json');
+const GLOBAL_DRAWS_FILE = path.join(DATA_DIR, 'global-draws.json');
+const STORES_DIR = path.join(DATA_DIR, 'stores');
+
+export const DEFAULT_STORE_SLUG = 'belvedere';
+export const DEFAULT_STORE_NAME = 'Kiosko Belvedere';
+
+export function hashPin(pin) {
+  return crypto.createHash('sha256').update(String(pin || '').trim()).digest('hex');
+}
+
+export function normalizeSlug(raw) {
+  if (!raw || typeof raw !== 'string') return DEFAULT_STORE_SLUG;
+  const cleaned = raw
+    .toLowerCase()
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return cleaned || DEFAULT_STORE_SLUG;
+}
+
+const DEFAULT_PIN = process.env.ADMIN_PIN || '4355';
+const DEFAULT_PIN_HASH = hashPin(DEFAULT_PIN);
+
+function createEmptyDraws() {
+  return {
+    id: 'uy_official',
+    fechaGeneral: '',
+    quinielaVespertina: { fecha: '', numeros: Array(20).fill('') },
+    tombolaVespertina: { fecha: '', numeros: Array(20).fill('') },
+    quinielaNocturna: { fecha: '', numeros: Array(20).fill('') },
+    tombolaNocturna: { fecha: '', numeros: Array(20).fill('') },
+    cincoDeOro: {
+      fecha: '',
+      numerosOro: Array(5).fill(''),
+      bolillaExtra: '',
+      numerosRevancha: Array(5).fill(''),
+      aciertosOro: 0,
+      aciertosPlata: 0,
+      aciertosRevancha: 0,
+      pozoOro: '$ 0',
+      pozoRevancha: '$ 0',
+      proximoSorteo: '',
+      tema: 'blue'
+    },
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function createDefaultStoreConfig(slug = DEFAULT_STORE_SLUG, nombreComercio = DEFAULT_STORE_NAME, pin = '1234') {
+  const isBelvedere = slug === DEFAULT_STORE_SLUG;
+  return {
+    slug,
+    nombreComercio: nombreComercio || (isBelvedere ? DEFAULT_STORE_NAME : slug),
+    pinHash: isBelvedere ? DEFAULT_PIN_HASH : hashPin(pin),
+    planStatus: 'active', // 'trial' | 'active' | 'past_due' | 'suspended'
+    paidUntil: null,
+    isPaused: false,
+    rotationSeconds: 60,
+    cincoDeOroTema: 'blue',
+    activeScreens: {
+      quinielaVespertina: true,
+      tombolaVespertina: true,
+      quinielaNocturna: true,
+      tombolaNocturna: true,
+      cincoDeOroSorteo: true,
+      cincoDeOro: true
+    },
+    promociones: isBelvedere
+      ? []
+      : [
+          {
+            id: `promo-welcome-${Date.now()}`,
+            active: true,
+            tag: 'BIENVENIDOS',
+            titulo: `¡Ofertas de Hoy!`,
+            subtitulo: `Aprovechá las promos en ${nombreComercio}`,
+            precio: '$ 100',
+            nota: `Hasta agotar stock | ${nombreComercio}`,
+            tema: 'orange',
+            modelo: 'inclinado'
+          }
+        ],
+    lastCommand: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+/**
+ * Repositorio Multi-Comercio con doble capa de persistencia:
+ * 1. Caché en RAM + Archivos JSON locales (`data/global-draws.json`, `data/stores/{slug}.json` y `data/board-data.json` legacy).
+ * 2. Sincronización automática vía REST con Supabase PostgreSQL cuando SUPABASE_URL y SUPABASE_KEY están definidos.
+ */
+class StoreRepository {
+  constructor() {
+    this.globalDraws = null;
+    this.stores = new Map();
+    this.tvHeartbeats = new Map(); // Map<slug, ISOString> última vez que el Android TV sincronizó
+    this.supabaseUrl = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+    this.supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || '';
+    this._bootstrapFromDisk();
+  }
+
+  recordTvHeartbeat(slug, syncedUpdatedAt = null) {
+    const clean = normalizeSlug(slug);
+    this.tvHeartbeats.set(clean, {
+      lastTvSyncAt: new Date().toISOString(),
+      syncedBoardUpdatedAt: syncedUpdatedAt
+    });
+  }
+
+  getTvSyncStatus(slug, connectedTvs = 0) {
+    const clean = normalizeSlug(slug);
+    const view = this.buildBoardView(clean);
+    if (!view) return null;
+    const hb = this.tvHeartbeats.get(clean) || null;
+    const storeTime = view.updatedAt ? new Date(view.updatedAt).getTime() : 0;
+    const hbTime = hb?.lastTvSyncAt ? new Date(hb.lastTvSyncAt).getTime() : 0;
+    const syncedMatch = hb?.syncedBoardUpdatedAt && hb.syncedBoardUpdatedAt === view.updatedAt;
+    const tvIsUpToDate = Boolean(connectedTvs > 0 || syncedMatch || (hbTime > 0 && hbTime >= storeTime));
+
+    return {
+      storeSlug: clean,
+      connectedTvs,
+      lastTvSyncAt: hb?.lastTvSyncAt || null,
+      storeUpdatedAt: view.updatedAt,
+      tvIsUpToDate
+    };
+  }
+
+  get isSupabaseEnabled() {
+    return Boolean(this.supabaseUrl && this.supabaseKey);
+  }
+
+  _ensureDirs() {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.mkdirSync(STORES_DIR, { recursive: true });
+  }
+
+  _bootstrapFromDisk() {
+    this._ensureDirs();
+
+    // 1. Leer legacy data/board-data.json para migrar sin pérdida Kiosko Belvedere
+    let legacy = null;
+    if (fs.existsSync(LEGACY_BOARD_FILE)) {
+      try {
+        legacy = JSON.parse(fs.readFileSync(LEGACY_BOARD_FILE, 'utf-8'));
+      } catch (err) {
+        console.error('Error leyendo board-data.json legacy:', err);
+      }
+    }
+
+    // 2. Inicializar sorteos globales
+    if (fs.existsSync(GLOBAL_DRAWS_FILE)) {
+      try {
+        this.globalDraws = JSON.parse(fs.readFileSync(GLOBAL_DRAWS_FILE, 'utf-8'));
+      } catch (err) {
+        console.error('Error leyendo global-draws.json:', err);
+      }
+    }
+
+    if (!this.globalDraws) {
+      const base = createEmptyDraws();
+      if (legacy) {
+        this.globalDraws = {
+          ...base,
+          fechaGeneral: legacy.fechaGeneral || '',
+          quinielaVespertina: legacy.quinielaVespertina || base.quinielaVespertina,
+          tombolaVespertina: legacy.tombolaVespertina || base.tombolaVespertina,
+          quinielaNocturna: legacy.quinielaNocturna || base.quinielaNocturna,
+          tombolaNocturna: legacy.tombolaNocturna || base.tombolaNocturna,
+          cincoDeOro: {
+            ...base.cincoDeOro,
+            ...(legacy.cincoDeOro || {})
+          },
+          updatedAt: legacy.updatedAt || base.updatedAt
+        };
+      } else {
+        this.globalDraws = base;
+      }
+      this._writeGlobalDrawsToDisk();
+    }
+
+    // 3. Cargar comercios guardados en data/stores/*.json
+    if (fs.existsSync(STORES_DIR)) {
+      const files = fs.readdirSync(STORES_DIR).filter(f => f.endsWith('.json'));
+      for (const file of files) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(path.join(STORES_DIR, file), 'utf-8'));
+          if (parsed && parsed.slug) {
+            this.stores.set(parsed.slug, parsed);
+          }
+        } catch (err) {
+          console.error(`Error leyendo comercio ${file}:`, err);
+        }
+      }
+    }
+
+    // 4. Garantizar que el tenant fundador 'belvedere' exista siempre con sus promos intactas
+    if (!this.stores.has(DEFAULT_STORE_SLUG)) {
+      const def = createDefaultStoreConfig(DEFAULT_STORE_SLUG, DEFAULT_STORE_NAME, DEFAULT_PIN);
+      if (legacy) {
+        def.pinHash = legacy.pinHash || def.pinHash;
+        def.isPaused = Boolean(legacy.isPaused);
+        def.rotationSeconds = legacy.rotationSeconds || 60;
+        def.cincoDeOroTema = legacy.cincoDeOro?.tema || 'blue';
+        def.activeScreens = {
+          ...def.activeScreens,
+          ...(legacy.activeScreens || {})
+        };
+        def.promociones = Array.isArray(legacy.promociones) ? legacy.promociones : [];
+        def.lastCommand = legacy.lastCommand || null;
+        def.updatedAt = legacy.updatedAt || def.updatedAt;
+      }
+      this.stores.set(DEFAULT_STORE_SLUG, def);
+      this._writeStoreToDisk(def);
+    }
+  }
+
+  async syncFromSupabaseOnBoot() {
+    if (!this.isSupabaseEnabled) return;
+
+    try {
+      const headers = {
+        apikey: this.supabaseKey,
+        Authorization: `Bearer ${this.supabaseKey}`,
+        Accept: 'application/json'
+      };
+
+      const [drawsRes, storesRes] = await Promise.all([
+        fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws?id=eq.uy_official&limit=1`, { headers }),
+        fetch(`${this.supabaseUrl}/rest/v1/rb_stores?select=*`, { headers })
+      ]);
+
+      if (drawsRes.ok) {
+        const rows = await drawsRes.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const r = rows[0];
+          this.globalDraws = {
+            id: 'uy_official',
+            fechaGeneral: r.fecha_general || '',
+            quinielaVespertina: r.quiniela_vespertina || this.globalDraws.quinielaVespertina,
+            tombolaVespertina: r.tombola_vespertina || this.globalDraws.tombolaVespertina,
+            quinielaNocturna: r.quiniela_nocturna || this.globalDraws.quinielaNocturna,
+            tombolaNocturna: r.tombola_nocturna || this.globalDraws.tombolaNocturna,
+            cincoDeOro: r.cinco_de_oro || this.globalDraws.cincoDeOro,
+            updatedAt: r.updated_at || new Date().toISOString()
+          };
+          this._writeGlobalDrawsToDisk();
+        } else {
+          await this._upsertGlobalDrawsSupabase(this.globalDraws);
+        }
+      }
+
+      if (storesRes.ok) {
+        const rows = await storesRes.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          for (const r of rows) {
+            const storeObj = {
+              slug: r.slug,
+              nombreComercio: r.nombre_comercio,
+              pinHash: r.pin_hash,
+              planStatus: r.plan_status || 'active',
+              paidUntil: r.paid_until || null,
+              isPaused: Boolean(r.is_paused),
+              rotationSeconds: r.rotation_seconds || 60,
+              cincoDeOroTema: r.cinco_de_oro_tema || 'blue',
+              activeScreens: r.active_screens || {},
+              promociones: Array.isArray(r.promociones) ? r.promociones : [],
+              lastCommand: null,
+              createdAt: r.created_at,
+              updatedAt: r.updated_at
+            };
+            this.stores.set(storeObj.slug, storeObj);
+            this._writeStoreToDisk(storeObj);
+          }
+        }
+        // Si belvedere no estaba en Supabase todavía, subirlo
+        if (!rows?.some(r => r.slug === DEFAULT_STORE_SLUG)) {
+          await this._upsertStoreSupabase(this.stores.get(DEFAULT_STORE_SLUG));
+        }
+      }
+      console.log(`✅ [Supabase Multi-Store] Sincronizados ${this.stores.size} comercios desde la nube.`);
+    } catch (err) {
+      console.warn(`⚠️ [Supabase Multi-Store] Fallback a disco local (${err.message})`);
+    }
+  }
+
+  async _upsertGlobalDrawsSupabase(draws) {
+    if (!this.isSupabaseEnabled || !draws) return;
+    try {
+      await fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws`, {
+        method: 'POST',
+        headers: {
+          apikey: this.supabaseKey,
+          Authorization: `Bearer ${this.supabaseKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          id: 'uy_official',
+          fecha_general: draws.fechaGeneral || '',
+          quiniela_vespertina: draws.quinielaVespertina,
+          tombola_vespertina: draws.tombolaVespertina,
+          quiniela_nocturna: draws.quinielaNocturna,
+          tombola_nocturna: draws.tombolaNocturna,
+          cinco_de_oro: draws.cincoDeOro,
+          updated_at: draws.updatedAt || new Date().toISOString()
+        })
+      });
+    } catch (err) {
+      console.warn('⚠️ [Supabase] Error guardando rb_global_draws:', err.message);
+    }
+  }
+
+  async _upsertStoreSupabase(store) {
+    if (!this.isSupabaseEnabled || !store) return;
+    try {
+      await fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
+        method: 'POST',
+        headers: {
+          apikey: this.supabaseKey,
+          Authorization: `Bearer ${this.supabaseKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          slug: store.slug,
+          nombre_comercio: store.nombreComercio,
+          pin_hash: store.pinHash,
+          plan_status: store.planStatus || 'active',
+          paid_until: store.paidUntil || null,
+          is_paused: Boolean(store.isPaused),
+          rotation_seconds: Number(store.rotationSeconds) || 60,
+          cinco_de_oro_tema: store.cincoDeOroTema || 'blue',
+          active_screens: store.activeScreens || {},
+          promociones: store.promociones || [],
+          updated_at: store.updatedAt || new Date().toISOString()
+        })
+      });
+    } catch (err) {
+      console.warn(`⚠️ [Supabase] Error guardando comercio ${store.slug}:`, err.message);
+    }
+  }
+
+  _writeGlobalDrawsToDisk() {
+    this._ensureDirs();
+    fs.writeFileSync(GLOBAL_DRAWS_FILE, JSON.stringify(this.globalDraws, null, 2), 'utf-8');
+    this._syncLegacyBelvedereFile();
+  }
+
+  _writeStoreToDisk(store) {
+    this._ensureDirs();
+    const storeFile = path.join(STORES_DIR, `${store.slug}.json`);
+    fs.writeFileSync(storeFile, JSON.stringify(store, null, 2), 'utf-8');
+    if (store.slug === DEFAULT_STORE_SLUG) {
+      this._syncLegacyBelvedereFile();
+    }
+  }
+
+  _syncLegacyBelvedereFile() {
+    const belvedere = this.stores.get(DEFAULT_STORE_SLUG);
+    if (!belvedere || !this.globalDraws) return;
+    const merged = this.buildBoardView(DEFAULT_STORE_SLUG, { includeInternalHash: true });
+    if (merged) {
+      fs.writeFileSync(LEGACY_BOARD_FILE, JSON.stringify(merged, null, 2), 'utf-8');
+    }
+  }
+
+  hasStore(slug) {
+    return this.stores.has(normalizeSlug(slug));
+  }
+
+  getStore(slug) {
+    const clean = normalizeSlug(slug);
+    return this.stores.get(clean) || null;
+  }
+
+  listStores() {
+    return Array.from(this.stores.values()).map(s => ({
+      slug: s.slug,
+      nombreComercio: s.nombreComercio,
+      planStatus: s.planStatus || 'active',
+      paidUntil: s.paidUntil || null,
+      isPaused: Boolean(s.isPaused),
+      rotationSeconds: s.rotationSeconds || 60,
+      promosActivas: Array.isArray(s.promociones) ? s.promociones.filter(p => p.active !== false).length : 0,
+      promosTotales: Array.isArray(s.promociones) ? s.promociones.length : 0,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt
+    }));
+  }
+
+  createStore({ slug, nombreComercio, pin = '1234', planStatus = 'active', paidUntil = null }) {
+    const cleanSlug = normalizeSlug(slug || nombreComercio);
+    if (!cleanSlug || cleanSlug === 'superadmin' || cleanSlug === 'api' || cleanSlug === 'tv') {
+      throw new Error('Identificador (slug) reservado o inválido');
+    }
+    if (this.stores.has(cleanSlug)) {
+      throw new Error(`Ya existe un comercio con el identificador '${cleanSlug}'`);
+    }
+    const cleanPin = String(pin || '1234').trim();
+    if (cleanPin.length !== 4 || isNaN(Number(cleanPin))) {
+      throw new Error('El PIN inicial debe tener 4 dígitos numéricos');
+    }
+    const store = createDefaultStoreConfig(cleanSlug, (nombreComercio || cleanSlug).trim(), cleanPin);
+    store.planStatus = planStatus || 'active';
+    store.paidUntil = paidUntil || null;
+
+    this.stores.set(cleanSlug, store);
+    this._writeStoreToDisk(store);
+    this._upsertStoreSupabase(store);
+    return store;
+  }
+
+  updateStoreAdminMeta(slug, { nombreComercio, planStatus, paidUntil, resetPin }) {
+    const store = this.getStore(slug);
+    if (!store) throw new Error('Comercio no encontrado');
+
+    if (typeof nombreComercio === 'string' && nombreComercio.trim()) {
+      store.nombreComercio = nombreComercio.trim();
+    }
+    if (planStatus && ['trial', 'active', 'past_due', 'suspended'].includes(planStatus)) {
+      store.planStatus = planStatus;
+    }
+    if (paidUntil !== undefined) {
+      store.paidUntil = paidUntil || null;
+    }
+    if (resetPin && String(resetPin).trim().length === 4 && !isNaN(Number(resetPin))) {
+      store.pinHash = hashPin(resetPin);
+    }
+    store.updatedAt = new Date().toISOString();
+    this.stores.set(store.slug, store);
+    this._writeStoreToDisk(store);
+    this._upsertStoreSupabase(store);
+    return store;
+  }
+
+  deleteStore(slug) {
+    const clean = normalizeSlug(slug);
+    if (clean === DEFAULT_STORE_SLUG) {
+      throw new Error('No se puede eliminar el comercio fundador (belvedere)');
+    }
+    if (!this.stores.has(clean)) return false;
+    this.stores.delete(clean);
+    const storeFile = path.join(STORES_DIR, `${clean}.json`);
+    if (fs.existsSync(storeFile)) {
+      fs.unlinkSync(storeFile);
+    }
+    if (this.isSupabaseEnabled) {
+      fetch(`${this.supabaseUrl}/rest/v1/rb_stores?slug=eq.${encodeURIComponent(clean)}`, {
+        method: 'DELETE',
+        headers: {
+          apikey: this.supabaseKey,
+          Authorization: `Bearer ${this.supabaseKey}`
+        }
+      }).catch(() => {});
+    }
+    return true;
+  }
+
+  verifyStorePin(slug, providedPin) {
+    const store = this.getStore(slug);
+    if (!store || !providedPin) return false;
+    const raw = String(providedPin).trim();
+    const masterKey = process.env.MASTER_ADMIN_KEY || DEFAULT_PIN;
+    if (raw === masterKey) return true;
+    if (store.slug === DEFAULT_STORE_SLUG && raw === DEFAULT_PIN) return true;
+    return hashPin(raw) === store.pinHash;
+  }
+
+  changeStorePin(slug, newPin) {
+    const store = this.getStore(slug);
+    if (!store) throw new Error('Comercio no encontrado');
+    store.pinHash = hashPin(newPin);
+    store.updatedAt = new Date().toISOString();
+    this.stores.set(store.slug, store);
+    this._writeStoreToDisk(store);
+    this._upsertStoreSupabase(store);
+    return true;
+  }
+
+  getGlobalDraws() {
+    return this.globalDraws;
+  }
+
+  updateGlobalDraws(drawsPatch) {
+    const now = new Date().toISOString();
+    this.globalDraws = {
+      ...this.globalDraws,
+      fechaGeneral: drawsPatch.fechaGeneral ?? this.globalDraws.fechaGeneral,
+      quinielaVespertina: drawsPatch.quinielaVespertina || this.globalDraws.quinielaVespertina,
+      tombolaVespertina: drawsPatch.tombolaVespertina || this.globalDraws.tombolaVespertina,
+      quinielaNocturna: drawsPatch.quinielaNocturna || this.globalDraws.quinielaNocturna,
+      tombolaNocturna: drawsPatch.tombolaNocturna || this.globalDraws.tombolaNocturna,
+      cincoDeOro: {
+        ...this.globalDraws.cincoDeOro,
+        ...(drawsPatch.cincoDeOro || {}),
+        tema: this.globalDraws.cincoDeOro?.tema || 'blue'
+      },
+      updatedAt: now
+    };
+    this._writeGlobalDrawsToDisk();
+    this._upsertGlobalDrawsSupabase(this.globalDraws);
+    return this.globalDraws;
+  }
+
+  /**
+   * Construye el objeto BoardData unificado que esperan TVBoard y AdminPanel,
+   * combinando los sorteos oficiales globales con la configuración privada del comercio.
+   */
+  buildBoardView(slug, options = {}) {
+    const store = this.getStore(slug);
+    if (!store) return null;
+
+    const draws = this.globalDraws || createEmptyDraws();
+    const isSuspended = store.planStatus === 'suspended';
+    const isPastDue = store.planStatus === 'past_due';
+
+    const latestTime =
+      new Date(store.updatedAt || 0).getTime() >= new Date(draws.updatedAt || 0).getTime()
+        ? store.updatedAt
+        : draws.updatedAt;
+
+    const view = {
+      storeSlug: store.slug,
+      nombreComercio: store.nombreComercio || DEFAULT_STORE_NAME,
+      planStatus: store.planStatus || 'active',
+      isPaused: Boolean(store.isPaused),
+      updatedAt: latestTime || new Date().toISOString(),
+      rotationSeconds: store.rotationSeconds || 60,
+      activeScreens: store.activeScreens,
+      fechaGeneral: draws.fechaGeneral || '',
+      quinielaVespertina: draws.quinielaVespertina,
+      tombolaVespertina: draws.tombolaVespertina,
+      quinielaNocturna: draws.quinielaNocturna,
+      tombolaNocturna: draws.tombolaNocturna,
+      cincoDeOro: {
+        ...draws.cincoDeOro,
+        tema: store.cincoDeOroTema || draws.cincoDeOro?.tema || 'blue'
+      },
+      promociones: isSuspended
+        ? []
+        : isPastDue
+        ? (store.promociones || []).slice(0, 1)
+        : store.promociones || [],
+      lastCommand: store.lastCommand || null
+    };
+
+    if (options.includeInternalHash) {
+      view.pinHash = store.pinHash;
+    }
+
+    return view;
+  }
+
+  /**
+   * Actualiza los datos privados del comercio.
+   * Si proviene del comercio maestro ('belvedere') o trae bandera `_syncGlobalDraws: true`
+   * (cuando un celular con IP uruguaya sincroniza sorteos oficiales de La Banca),
+   * actualiza también `globalDraws` para beneficiar a toda la red de salones.
+   */
+  saveStorePayload(slug, payload) {
+    const store = this.getStore(slug);
+    if (!store) throw new Error('Comercio no encontrado');
+
+    const now = new Date().toISOString();
+
+    if (typeof payload.nombreComercio === 'string' && payload.nombreComercio.trim()) {
+      store.nombreComercio = payload.nombreComercio.trim();
+    }
+    if (typeof payload.isPaused === 'boolean') {
+      store.isPaused = payload.isPaused;
+    }
+    if (payload.rotationSeconds !== undefined) {
+      store.rotationSeconds = Math.max(5, parseInt(payload.rotationSeconds, 10) || 60);
+    }
+    if (payload.activeScreens && typeof payload.activeScreens === 'object') {
+      store.activeScreens = {
+        ...store.activeScreens,
+        ...payload.activeScreens
+      };
+    }
+    if (Array.isArray(payload.promociones)) {
+      store.promociones = payload.promociones;
+    }
+    if (payload.cincoDeOro?.tema) {
+      store.cincoDeOroTema = payload.cincoDeOro.tema;
+    }
+
+    store.updatedAt = now;
+    this.stores.set(store.slug, store);
+    this._writeStoreToDisk(store);
+    this._upsertStoreSupabase(store);
+
+    let globalDrawsChanged = false;
+    const canUpdateGlobalDraws = store.slug === DEFAULT_STORE_SLUG || Boolean(payload._syncGlobalDraws);
+
+    if (canUpdateGlobalDraws) {
+      const hasDrawsInPayload =
+        payload.quinielaVespertina ||
+        payload.tombolaVespertina ||
+        payload.quinielaNocturna ||
+        payload.tombolaNocturna ||
+        payload.cincoDeOro;
+
+      if (hasDrawsInPayload) {
+        this.updateGlobalDraws(payload);
+        globalDrawsChanged = true;
+      }
+    }
+
+    return {
+      boardView: this.buildBoardView(store.slug),
+      globalDrawsChanged
+    };
+  }
+
+  recordControlCommand(slug, { action, slideIndex }) {
+    const store = this.getStore(slug);
+    if (!store) throw new Error('Comercio no encontrado');
+
+    let isPaused = Boolean(store.isPaused);
+    if (action === 'pause') isPaused = true;
+    else if (action === 'resume') isPaused = false;
+    else if (action === 'togglePause') isPaused = !isPaused;
+
+    const command = { action, slideIndex, isPaused, id: Date.now() };
+    store.isPaused = isPaused;
+    store.lastCommand = command;
+    store.updatedAt = new Date().toISOString();
+
+    this.stores.set(store.slug, store);
+    this._writeStoreToDisk(store);
+    return command;
+  }
+}
+
+export const storeRepository = new StoreRepository();

@@ -1,41 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { TVBoard } from './components/TVBoard';
+import { SuperAdminPanel } from './components/SuperAdminPanel';
+import { resolveLocationRoute } from './utils/storeContext';
 
 export function App() {
-  const [route, setRoute] = useState(() => {
-    const path = window.location.pathname.toLowerCase();
-    const search = window.location.search.toLowerCase();
-    const hash = window.location.hash.toLowerCase();
-
-    if (path.includes('/tv') || path.includes('/board') || search.includes('view=tv') || hash.includes('tv')) {
-      return 'tv';
-    }
-    return 'admin';
-  });
+  const [routeState, setRouteState] = useState(() => resolveLocationRoute());
 
   useEffect(() => {
     const handlePopState = () => {
-      const path = window.location.pathname.toLowerCase();
-      const search = window.location.search.toLowerCase();
-      const hash = window.location.hash.toLowerCase();
-
-      if (path.includes('/tv') || path.includes('/board') || search.includes('view=tv') || hash.includes('tv')) {
-        setRoute('tv');
-      } else {
-        setRoute('admin');
-      }
+      setRouteState(resolveLocationRoute());
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  if (route === 'tv') {
-    return <TVBoard />;
+  if (routeState.mode === 'superadmin') {
+    return <SuperAdminPanel />;
   }
 
-  return <AdminPanel />;
+  if (routeState.mode === 'tv') {
+    return <TVBoard storeSlug={routeState.storeSlug} />;
+  }
+
+  return <AdminPanel storeSlug={routeState.storeSlug} />;
 }
 
 export default App;

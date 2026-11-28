@@ -1,13 +1,14 @@
 import React from 'react';
 import { ShoppingBag, Flame, Tag, Star, Zap, Sparkles } from 'lucide-react';
 
-export function PromoSlide({ promo = {} }) {
+export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere' }) {
+  const brandUpper = (storeName || 'Kiosko Belvedere').toUpperCase();
   const {
     tag = 'SUPER OFERTA',
     titulo = '¡Aprovechá Nuestras Promos!',
     subtitulo = 'Los mejores precios del barrio',
     precio = '',
-    nota = 'Hasta agotar stock | Kiosko Belvedere',
+    nota = `Hasta agotar stock | ${storeName || 'Kiosko Belvedere'}`,
     tema = 'orange',
     modelo = 'inclinado'
   } = promo;
@@ -60,8 +61,8 @@ export function PromoSlide({ promo = {} }) {
               <Zap className="w-3.5 h-3.5 fill-red-600 text-red-600" />
               OFERTAS DESTACADAS
             </span>
-            <span className="text-2xl sm:text-3xl md:text-4xl font-black tracking-wider text-black">
-              KIOSKO BELVEDERE
+            <span className="text-2xl sm:text-3xl md:text-4xl font-black tracking-wider text-black uppercase">
+              {brandUpper}
             </span>
           </div>
         </div>
@@ -292,7 +293,7 @@ export function PromoSlide({ promo = {} }) {
           }}
         >
           <div className="animate-marquee whitespace-nowrap text-sm sm:text-base font-black tracking-widest uppercase">
-            <span style={{ color: '#ffffff' }} className="mx-6">🔥 KIOSKO BELVEDERE</span>
+            <span style={{ color: '#ffffff' }} className="mx-6">🔥 {brandUpper}</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
             <span style={{ color: '#ffea00' }} className="mx-6">BEBIDAS BIEN FRÍAS ❄️</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
@@ -300,12 +301,12 @@ export function PromoSlide({ promo = {} }) {
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
             <span style={{ color: '#ffea00' }} className="mx-6">CIGARRILLOS & RECARGAS ⚡</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-            <span style={{ color: '#ffffff' }} className="mx-6">TUS JUEGOS DE AZAR EN KIOSKO BELVEDERE 🍀</span>
+            <span style={{ color: '#ffffff' }} className="mx-6">TUS JUEGOS DE AZAR EN {brandUpper} 🍀</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-            <span style={{ color: '#ffea00' }} className="mx-6">¡LOS MEJORES PRECIOS DEL BARRIO!</span>
+            <span style={{ color: '#ffea00' }} className="mx-6">{nota || '¡LOS MEJORES PRECIOS DEL BARRIO!'}</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
             {/* Seamless loop copy */}
-            <span style={{ color: '#ffffff' }} className="mx-6">🔥 KIOSKO BELVEDERE</span>
+            <span style={{ color: '#ffffff' }} className="mx-6">🔥 {brandUpper}</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
             <span style={{ color: '#ffea00' }} className="mx-6">BEBIDAS BIEN FRÍAS ❄️</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
@@ -313,9 +314,9 @@ export function PromoSlide({ promo = {} }) {
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
             <span style={{ color: '#ffea00' }} className="mx-6">CIGARRILLOS & RECARGAS ⚡</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-            <span style={{ color: '#ffffff' }} className="mx-6">TUS JUEGOS DE AZAR EN KIOSKO BELVEDERE 🍀</span>
+            <span style={{ color: '#ffffff' }} className="mx-6">TUS JUEGOS DE AZAR EN {brandUpper} 🍀</span>
             <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-            <span style={{ color: '#ffea00' }} className="mx-6">¡LOS MEJORES PRECIOS DEL BARRIO!</span>
+            <span style={{ color: '#ffea00' }} className="mx-6">{nota || '¡LOS MEJORES PRECIOS DEL BARRIO!'}</span>
           </div>
         </div>
       </div>

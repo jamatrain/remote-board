@@ -36,6 +36,14 @@ import {
   Smartphone
 } from 'lucide-react';
 import { syncWithLaBancaClient } from '../utils/labancaClient';
+import {
+  DEFAULT_STORE_SLUG,
+  DEFAULT_STORE_NAME,
+  getStoreApiBase,
+  getStoreTvPath,
+  getPinStorageKey,
+  getTvBoxIpStorageKey
+} from '../utils/storeContext';
 import { 
   getLocalData, 
   saveLocalData, 
@@ -46,18 +54,30 @@ import {
   reconcileData 
 } from '../utils/localStore';
 
-export function AdminPanel() {
-  const [data, setData] = useState(() => getLocalData());
-  const [loading, setLoading] = useState(() => !hasLocalData());
-  const [localDbStatus, setLocalDbStatus] = useState(() => hasLocalData() ? 'cached' : 'empty');
+export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
+  const apiBase = getStoreApiBase(storeSlug);
+  const tvPath = getStoreTvPath(storeSlug);
+  const pinStorageKey = getPinStorageKey(storeSlug);
+  const tvBoxIpKey = getTvBoxIpStorageKey(storeSlug);
+  const isBelvedere = storeSlug === DEFAULT_STORE_SLUG;
+
+  const [storeNotFound, setStoreNotFound] = useState(false);
+  const [data, setData] = useState(() => getLocalData(storeSlug));
+  const [loading, setLoading] = useState(() => !hasLocalData(storeSlug));
+  const [localDbStatus, setLocalDbStatus] = useState(() => hasLocalData(storeSlug) ? 'cached' : 'empty');
   const [localSavedDate, setLocalSavedDate] = useState(() => {
-    const local = getLocalData();
+    const local = getLocalData(storeSlug);
     if (local?._localSavedAt) {
       const d = new Date(local._localSavedAt);
       return `${d.toLocaleDateString('es-UY')} ${d.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}`;
     }
     return null;
   });
+  const storeName =
+    data?.nombreComercio ||
+    (isBelvedere
+      ? DEFAULT_STORE_NAME
+      : storeSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
   const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -69,16 +89,16 @@ export function AdminPanel() {
   const [pasteText, setPasteText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // 4-Digit Security PIN State (Supports URL query param: ?pin=XXXX and localStorage)
+  // 4-Digit Security PIN State (Supports URL query param: ?pin=XXXX and localStorage per storeSlug)
   const [pin, setPin] = useState(() => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
       if (urlPin && urlPin.length === 4) {
-        localStorage.setItem('kb_admin_pin', urlPin);
+        localStorage.setItem(pinStorageKey, urlPin);
         return urlPin;
       }
-      return localStorage.getItem('kb_admin_pin') || '';
+      return localStorage.getItem(pinStorageKey) || '';
     } catch (e) {
       return '';
     }
@@ -88,7 +108,7 @@ export function AdminPanel() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
       if (urlPin && urlPin.length === 4) return true;
-      return !!localStorage.getItem('kb_admin_pin');
+      return !!localStorage.getItem(pinStorageKey);
     } catch (e) {
       return false;
     }
@@ -118,7 +138,7 @@ export function AdminPanel() {
   // IP local de la Android TV Box para lanzar Fully Kiosk vía Remote Admin
   const [tvBoxIp, setTvBoxIp] = useState(() => {
     try {
-      return localStorage.getItem('kb_tvbox_ip') || '';
+      return localStorage.getItem(tvBoxIpKey) || '';
     } catch {
       return '';
     }
@@ -131,7 +151,7 @@ export function AdminPanel() {
       return;
     }
     try {
-      const res = await fetch('/api/verify-pin', {
+      const res = await fetch(`${apiBase}/verify-pin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: pinInput })
@@ -140,7 +160,7 @@ export function AdminPanel() {
       if (json.valid) {
         setPin(pinInput);
         setIsAuthenticated(true);
-        localStorage.setItem('kb_admin_pin', pinInput);
+        localStorage.setItem(pinStorageKey, pinInput);
         setPinError('');
       } else {
         setPinError('PIN incorrecto. Reintentá.');
@@ -157,7 +177,7 @@ export function AdminPanel() {
       return;
     }
     try {
-      const res = await fetch('/api/change-pin', {
+      const res = await fetch(`${apiBase}/change-pin`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -168,7 +188,7 @@ export function AdminPanel() {
       const json = await res.json();
       if (json.success) {
         setPin(newPinInput);
-        localStorage.setItem('kb_admin_pin', newPinInput);
+        localStorage.setItem(pinStorageKey, newPinInput);
         setChangePinSuccess(true);
         setNewPinInput('');
         setTimeout(() => {
@@ -184,7 +204,7 @@ export function AdminPanel() {
   };
 
   const handleLogoutPin = () => {
-    localStorage.removeItem('kb_admin_pin');
+    localStorage.removeItem(pinStorageKey);
     setPin('');
     setIsAuthenticated(false);
     setPinInput('');
@@ -192,35 +212,40 @@ export function AdminPanel() {
 
   const loadData = async () => {
     try {
-      const res = await fetch('/api/data');
+      const res = await fetch(`${apiBase}/data`);
+      if (res.status === 404) {
+        setStoreNotFound(true);
+        setLoading(false);
+        return;
+      }
       if (res.ok) {
         const serverJson = await res.json();
-        const localJson = getLocalData();
+        const localJson = getLocalData(storeSlug);
         const { dataToUse, shouldRepopulateServer } = reconcileData(serverJson, localJson);
 
         setData(dataToUse);
-        saveLocalData(dataToUse);
+        saveLocalData(dataToUse, storeSlug);
         setLocalDbStatus('synced');
         setLocalSavedDate(new Date().toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' }));
 
-        // Si el servidor de Render se reinició con la imagen Docker por defecto,
-        // restauramos automáticamente la configuración local del usuario en la nube y el TV
         if (shouldRepopulateServer) {
-          const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-          console.log('⚡ [Auto-Repoblar] Servidor reiniciado detectado. Restaurando configuración local...');
-          await fetch('/api/data', {
-            method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              'x-admin-pin': authPin
-            },
-            body: JSON.stringify(dataToUse)
-          });
+          const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+          if (authPin) {
+            console.log('⚡ [Auto-Repoblar] Servidor reiniciado detectado. Restaurando configuración local...');
+            await fetch(`${apiBase}/data`, {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'x-admin-pin': authPin
+              },
+              body: JSON.stringify(dataToUse)
+            });
+          }
         }
       }
     } catch (err) {
       console.warn('Error fetching data from server (usando base local):', err);
-      const localJson = getLocalData();
+      const localJson = getLocalData(storeSlug);
       if (localJson) {
         setData(localJson);
       }
@@ -232,29 +257,27 @@ export function AdminPanel() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [storeSlug]);
 
   const handleSave = async (customData = null) => {
-    // Sanitizar toSave: asegurarse de que nunca sea un evento de React o DOM
     let toSave = data;
     if (customData && typeof customData === 'object') {
       const isEvent = 'nativeEvent' in customData || 'target' in customData || '_reactName' in customData || typeof customData.preventDefault === 'function';
-      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.rotationSeconds)) {
+      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.rotationSeconds || customData.nombreComercio)) {
         toSave = customData;
       }
     }
     if (!toSave) return false;
 
-    // 1. Guardar de inmediato en la base de datos local de este dispositivo
-    saveLocalData(toSave);
+    saveLocalData(toSave, storeSlug);
     const nowStr = new Date().toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' });
     setLocalSavedDate(nowStr);
     setLocalDbStatus('synced');
 
     setSaving(true);
     try {
-      const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-      const res = await fetch('/api/data', {
+      const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+      const res = await fetch(`${apiBase}/data`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -286,13 +309,13 @@ export function AdminPanel() {
     setSyncing(true);
     setSyncFeedback(null);
     try {
-      // 1. INTENTO DIRECTO DESDE EL NAVEGADOR (IP Local Uruguaya - sin bloqueo de Cloudflare en Render)
       try {
         const clientRes = await syncWithLaBancaClient(data);
         if (clientRes && !clientRes.error) {
           if (clientRes.result.updated) {
+            const payloadWithGlobalFlag = { ...clientRes.updatedData, _syncGlobalDraws: true };
             setData(clientRes.updatedData);
-            await handleSave(clientRes.updatedData);
+            await handleSave(payloadWithGlobalFlag);
             setSyncFeedback({
               updated: true,
               details: clientRes.result.details,
@@ -311,8 +334,7 @@ export function AdminPanel() {
         console.warn('Sync directo desde navegador falló, recurriendo al servidor:', clientErr);
       }
 
-      // 2. FALLBACK AL SERVIDOR EN CASO DE ERROR EN CLIENTE
-      const res = await fetch('/api/sync', { 
+      const res = await fetch(`${apiBase}/sync`, { 
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -354,11 +376,34 @@ export function AdminPanel() {
   };
 
   const [tvControlStatus, setTvControlStatus] = useState(null);
+  const [tvSyncInfo, setTvSyncInfo] = useState(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const pollTvStatus = async () => {
+      try {
+        const res = await fetch(`${apiBase}/tv-status?t=${Date.now()}`);
+        if (res.ok && !cancelled) {
+          const json = await res.json();
+          setTvSyncInfo(json);
+        }
+      } catch {
+        // Offline en el celular
+      }
+    };
+    pollTvStatus();
+    const id = setInterval(pollTvStatus, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [isAuthenticated, apiBase, saveSuccess]);
 
   const sendTvControl = async (action, slideIndex = null) => {
     try {
-      const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-      const res = await fetch('/api/control', {
+      const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+      const res = await fetch(`${apiBase}/control`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -397,12 +442,12 @@ export function AdminPanel() {
       if (!entered || !entered.trim()) return;
       const cleanIp = entered.trim().replace(/^https?:\/\//, '').replace(/:2323\/?$/, '').replace(/\/$/, '');
       setTvBoxIp(cleanIp);
-      localStorage.setItem('kb_tvbox_ip', cleanIp);
+      localStorage.setItem(tvBoxIpKey, cleanIp);
       ip = cleanIp;
     }
 
     const cleanIp = ip.trim().replace(/^https?:\/\//, '').replace(/:2323\/?$/, '').replace(/\/$/, '');
-    const targetUrl = encodeURIComponent('https://kiosko-belvedere.onrender.com/tv');
+    const targetUrl = encodeURIComponent(window.location.origin + tvPath);
     const authPass = '4355';
 
     // 1. Cargar la URL de la cartelería en Fully Kiosk
@@ -541,15 +586,15 @@ export function AdminPanel() {
     return '$ ' + num.toLocaleString('es-UY');
   };
 
-  // Kiosko Belvedere Promotions management with Popup Modal
+  // Promotions management with Popup Modal (Dynamic Store Name)
   const openNewPromoModal = () => {
     setEditingPromoIndex(null);
     setPromoDraft({
       tag: 'SUPER PROMO',
       titulo: '',
-      subtitulo: 'Aprovechá hoy en Kiosko Belvedere',
+      subtitulo: `Aprovechá hoy en ${storeName}`,
       precio: '$ 100',
-      nota: 'Hasta agotar stock | Kiosko Belvedere',
+      nota: `Hasta agotar stock | ${storeName}`,
       tema: 'orange',
       modelo: 'inclinado'
     });
@@ -562,9 +607,9 @@ export function AdminPanel() {
     setPromoDraft({
       tag: existing.tag || 'SUPER PROMO',
       titulo: existing.titulo || '',
-      subtitulo: existing.subtitulo || 'Aprovechá hoy en Kiosko Belvedere',
+      subtitulo: existing.subtitulo || `Aprovechá hoy en ${storeName}`,
       precio: existing.precio || '$ 100',
-      nota: existing.nota || 'Hasta agotar stock | Kiosko Belvedere',
+      nota: existing.nota || `Hasta agotar stock | ${storeName}`,
       tema: existing.tema || 'orange',
       modelo: existing.modelo || 'clasico'
     });
@@ -617,11 +662,22 @@ export function AdminPanel() {
   };
 
   const copyTvLink = () => {
-    const url = window.location.origin + '/tv';
+    const url = window.location.origin + tvPath;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
+
+  if (storeNotFound) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 text-center text-white">
+        <h2 className="text-2xl font-black text-yellow-400 uppercase mb-2">Comercio No Encontrado</h2>
+        <p className="text-sm text-gray-400 max-w-md">
+          El identificador <code className="text-yellow-300 font-mono">{storeSlug}</code> no está activo.
+        </p>
+      </div>
+    );
+  }
 
   if (loading || !data) {
     return (
@@ -641,7 +697,7 @@ export function AdminPanel() {
             <Lock className="w-8 h-8" />
           </div>
           <h1 className="text-xl font-black text-white tracking-wider uppercase mb-1">
-            KIOSKO BELVEDERE
+            {storeName}
           </h1>
           <p className="text-xs text-gray-400 mb-6">Panel de Control Protegido</p>
 
@@ -692,7 +748,7 @@ export function AdminPanel() {
             PANEL DE CONTROL
           </h1>
           <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">Kiosko Belvedere</span>
+            <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">{storeName}</span>
             <span 
               className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 border transition flex-shrink-0 ${
                 localDbStatus === 'synced'
@@ -735,7 +791,7 @@ export function AdminPanel() {
 
           {/* Botón Ver TV */}
           <a
-            href="/tv"
+            href={tvPath}
             target="_blank"
             rel="noopener noreferrer"
             className="h-8 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white rounded-lg text-xs font-black transition shadow-md border border-blue-400/40 flex items-center justify-center gap-1.5"
@@ -786,6 +842,32 @@ export function AdminPanel() {
               )}
             </div>
           </div>
+
+          {/* Indicador de Sincronización por Hotspot (Locales sin Wi-Fi fijo) */}
+          {tvSyncInfo && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs font-bold border flex items-center justify-between gap-2 ${
+                tvSyncInfo.connectedTvs > 0 && tvSyncInfo.tvIsUpToDate
+                  ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200'
+                  : tvSyncInfo.tvIsUpToDate
+                  ? 'bg-slate-900/90 border-cyan-500/30 text-cyan-200'
+                  : 'bg-amber-950/80 border-amber-500/50 text-amber-200'
+              }`}
+            >
+              <span>
+                {tvSyncInfo.connectedTvs > 0 && tvSyncInfo.tvIsUpToDate
+                  ? '🟢 TV conectado por Hotspot y sincronizado (ya podés apagar Compartir Internet)'
+                  : tvSyncInfo.tvIsUpToDate
+                  ? '📶 TV autónomo al día (girando sin Wi-Fi con los últimos datos)'
+                  : '🟡 Cambios pendientes para el TV: encendé Compartir Internet unos segundos para actualizarlo'}
+              </span>
+              {tvSyncInfo.lastTvSyncAt && (
+                <span className="text-[10px] font-mono opacity-80 whitespace-nowrap">
+                  Sync TV: {new Date(tvSyncInfo.lastTvSyncAt).toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Botones de acción directa para avanzar / retroceder */}
           <div className="grid grid-cols-3 gap-2">
@@ -1006,7 +1088,7 @@ export function AdminPanel() {
             { id: 'quinielaNoct', label: 'Quiniela Noct.', color: 'border-emerald-500 text-emerald-400' },
             { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
             { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
-            { id: 'kiosko', label: '🛍️ Kiosko Belvedere', color: 'border-amber-500 text-amber-400' },
+            { id: 'kiosko', label: `🛍️ ${storeName}`, color: 'border-amber-500 text-amber-400' },
             { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
           ].map((tab) => (
             <button
@@ -1636,7 +1718,7 @@ export function AdminPanel() {
               <div>
                 <h2 className="text-base font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
                   <ShoppingBag className="w-5 h-5 text-amber-400" />
-                  Kiosko Belvedere
+                  {storeName}
                 </h2>
                 <p className="text-xs text-gray-400">Pantallas de ofertas y promociones para el TV</p>
               </div>
@@ -1839,7 +1921,22 @@ export function AdminPanel() {
                 <Settings className="w-5 h-5" />
                 Configuración del TV
               </h2>
-              <p className="text-xs text-gray-400">Control de rotación y pantallas activas</p>
+              <p className="text-xs text-gray-400">Control de marca, rotación y pantallas activas</p>
+            </div>
+
+            {/* Nombre Visible del Comercio en el TV */}
+            <div className="flex flex-col gap-2 bg-gray-950/60 p-3.5 rounded-xl border border-gray-800">
+              <label className="text-sm font-bold text-white block">Nombre del Comercio en Pantalla</label>
+              <input
+                type="text"
+                value={data.nombreComercio ?? storeName}
+                onChange={(e) => setData({ ...data, nombreComercio: e.target.value })}
+                placeholder="Ej: Kiosko Belvedere"
+                className="w-full bg-gray-900 text-yellow-300 font-bold text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-yellow-400 outline-none"
+              />
+              <span className="text-[11px] text-gray-400">
+                Aparece en los carteles de ofertas y en el pie informativo de todos los sorteos.
+              </span>
             </div>
 
             {/* Rotation Duration */}
@@ -1969,7 +2066,7 @@ export function AdminPanel() {
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => exportBackupJson(data)}
+                  onClick={() => exportBackupJson(data, storeSlug)}
                   className="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-gray-800 hover:bg-gray-700 active:bg-indigo-600 text-xs font-bold text-gray-200 rounded-xl border border-gray-700 shadow-sm transition"
                   title="Descargar archivo JSON con toda tu configuración"
                 >
@@ -2040,7 +2137,7 @@ export function AdminPanel() {
                     onChange={(e) => {
                       const val = e.target.value.trim();
                       setTvBoxIp(val);
-                      localStorage.setItem('kb_tvbox_ip', val);
+                      localStorage.setItem(tvBoxIpKey, val);
                     }}
                     placeholder="Ej: 192.168.1.50"
                     className="w-full bg-transparent text-white font-mono text-xs focus:outline-none placeholder-gray-600"
@@ -2148,7 +2245,7 @@ export function AdminPanel() {
               Cambiar PIN de Acceso
             </h3>
             <p className="text-xs text-gray-400">
-              Ingresá el nuevo PIN de 4 dígitos numéricos para proteger el panel de Kiosko Belvedere.
+              Ingresá el nuevo PIN de 4 dígitos numéricos para proteger el panel de {storeName}.
             </p>
 
             <form onSubmit={handleChangePin} className="flex flex-col gap-4">
@@ -2208,7 +2305,7 @@ export function AdminPanel() {
                   <h3 className="text-base font-black text-white uppercase tracking-wider">
                     {editingPromoIndex !== null ? 'Editar Oferta' : 'Nueva Oferta para el TV'}
                   </h3>
-                  <p className="text-xs text-amber-400 font-medium">Kiosko Belvedere • Pantalla Gigante</p>
+                  <p className="text-xs text-amber-400 font-medium">{storeName} • Pantalla Gigante</p>
                 </div>
               </div>
 

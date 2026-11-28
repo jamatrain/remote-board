@@ -2,7 +2,7 @@ import React from 'react';
 import { TombolaLogo } from '../common/Logos';
 import { OfficialFooter } from '../common/OfficialFooter';
 
-export function TombolaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numeros = [] }) {
+export function TombolaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numeros = [], storeName = 'Kiosko Belvedere' }) {
   const rawBalls = Array.from({ length: 20 }, (_, idx) => numeros[idx] || '--');
 
   // Map 20 sorted numbers into 4 rows of 5 columns (sorted vertically column-by-column as La Banca does)
@@ -49,7 +49,7 @@ export function TombolaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numeros
 
         {/* Legal Footer */}
         <div className="w-full border-t border-white/20 pt-2">
-          <OfficialFooter />
+          <OfficialFooter storeName={storeName} />
         </div>
       </div>
 
