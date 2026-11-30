@@ -657,6 +657,24 @@ class StoreRepository {
     return hashPin(raw) === store.pinHash;
   }
 
+  findStoreByPin(providedPin) {
+    if (!providedPin) return null;
+    const raw = String(providedPin).trim();
+    if (!raw) return null;
+
+    for (const store of this.stores.values()) {
+      if (this.verifyStorePin(store.slug, raw)) {
+        return store;
+      }
+    }
+
+    if (raw === DEFAULT_PIN && this.hasStore(DEFAULT_STORE_SLUG)) {
+      return this.getStore(DEFAULT_STORE_SLUG);
+    }
+
+    return null;
+  }
+
   changeStorePin(slug, newPin) {
     const store = this.getStore(slug);
     if (!store) throw new Error('Comercio no encontrado');

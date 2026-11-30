@@ -12,7 +12,8 @@ import {
   getStoreAdminPath,
   getTvOfflineCacheKey
 } from '../utils/storeContext';
-import { Maximize, Minimize, SkipForward, SkipBack, Pause, Play, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Maximize, Minimize, SkipForward, SkipBack, Pause, Play, ChevronRight, ChevronLeft, LogOut } from 'lucide-react';
+import { TVPairingScreen } from './TVPairingScreen';
 
 const DEFAULT_FALLBACK_DATA = {
   nombreComercio: DEFAULT_STORE_NAME,
@@ -33,7 +34,7 @@ const DEFAULT_FALLBACK_DATA = {
   promociones: []
 };
 
-export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
+function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
   const apiBase = getStoreApiBase(storeSlug);
   const cacheKey = getTvOfflineCacheKey(storeSlug);
   const adminPath = getStoreAdminPath(storeSlug);
@@ -499,20 +500,32 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
         setIsPaused((p) => !p);
       } else if (e.key === 'f' || e.key === 'F') {
         toggleFullscreen();
+      } else if ((e.key === 'u' || e.key === 'U') && onUnpair) {
+        if (window.confirm('¿Desvincular esta pantalla del comercio actual?')) {
+          onUnpair();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [slides.length]);
+  }, [slides.length, onUnpair]);
 
   if (storeNotFound) {
     return (
       <div className="w-screen h-screen bg-gray-950 flex flex-col items-center justify-center text-white p-8 text-center font-sans">
         <h2 className="text-3xl font-black text-yellow-400 mb-2 uppercase">Comercio No Registrado</h2>
-        <p className="text-gray-300 max-w-lg">
+        <p className="text-gray-300 max-w-lg mb-6">
           El identificador <code className="text-yellow-300 font-mono">{storeSlug}</code> aún no fue dado de alta en la plataforma.
         </p>
+        {onUnpair && (
+          <button
+            onClick={onUnpair}
+            className="px-6 py-3 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black rounded-xl text-sm uppercase tracking-wider shadow-lg transition"
+          >
+            Vincular a otro comercio
+          </button>
+        )}
       </div>
     );
   }
@@ -537,6 +550,14 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
           <div className="mt-2 px-4 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono text-slate-400">
             ID de pantalla: {storeSlug}
           </div>
+          {onUnpair && (
+            <button
+              onClick={onUnpair}
+              className="mt-4 px-6 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs uppercase tracking-wider border border-slate-700 transition"
+            >
+              Cambiar comercio / Vincular otra cuenta
+            </button>
+          )}
         </div>
       </div>
     );
@@ -635,6 +656,20 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
             >
               {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
             </button>
+
+            {onUnpair && (
+              <button
+                onClick={() => {
+                  if (window.confirm('¿Desvincular esta pantalla del comercio actual?')) {
+                    onUnpair();
+                  }
+                }}
+                className="p-1.5 hover:bg-red-500/30 active:bg-red-500/50 text-red-400 rounded-lg transition ml-1"
+                title="Desvincular Pantalla / Cambiar Comercio (Tecla U)"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -663,5 +698,34 @@ export function TVBoard({ storeSlug = DEFAULT_STORE_SLUG }) {
         </div>
       </div>
     </div>
+  );
+}
+
+export function TVBoard({ storeSlug: propStoreSlug = DEFAULT_STORE_SLUG, isExplicitStore = false }) {
+  const [effectiveSlug, setEffectiveSlug] = useState(() => {
+    if (isExplicitStore && propStoreSlug) return propStoreSlug;
+    try {
+      const saved = localStorage.getItem('kb_tv_store_slug');
+      if (saved) return saved;
+      const pin = localStorage.getItem('kb_admin_pin');
+      if (pin === '4355') return DEFAULT_STORE_SLUG;
+    } catch {}
+    return null;
+  });
+
+  if (!effectiveSlug) {
+    return <TVPairingScreen onPaired={(newSlug) => setEffectiveSlug(newSlug)} />;
+  }
+
+  return (
+    <TVBoardView
+      storeSlug={effectiveSlug}
+      onUnpair={() => {
+        try {
+          localStorage.removeItem('kb_tv_store_slug');
+        } catch {}
+        setEffectiveSlug(null);
+      }}
+    />
   );
 }

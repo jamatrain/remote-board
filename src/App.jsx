@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { TVBoard } from './components/TVBoard';
 import { SuperAdminPanel } from './components/SuperAdminPanel';
+import { MobilePairingView } from './components/MobilePairingView';
 import { resolveLocationRoute } from './utils/storeContext';
 
 export function App() {
@@ -20,8 +21,12 @@ export function App() {
     return <SuperAdminPanel />;
   }
 
+  if (routeState.mode === 'pair') {
+    return <MobilePairingView tvId={routeState.tvId} />;
+  }
+
   if (routeState.mode === 'tv') {
-    return <TVBoard storeSlug={routeState.storeSlug} />;
+    return <TVBoard storeSlug={routeState.storeSlug} isExplicitStore={routeState.isExplicitStore} />;
   }
 
   return <AdminPanel storeSlug={routeState.storeSlug} />;

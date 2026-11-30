@@ -183,6 +183,26 @@
       "tema": "orange"
     }
   ],
+  "mediosPago": {
+    "enabled": false,
+    "titulo": "¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!",
+    "subtitulo": "Pagá cómodo, rápido y sin vueltas en nuestro mostrador",
+    "notaPie": "Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo",
+    "tema": "mercado",
+    "destacarMercadoPago": true,
+    "metodos": {
+      "mercadoPago": true,
+      "debito": true,
+      "credito": true,
+      "visa": true,
+      "mastercard": true,
+      "oca": true,
+      "brou": true,
+      "anda": false,
+      "cabal": false,
+      "efectivo": true
+    }
+  },
   "lastCommand": null,
   "pinHash": "5714f0813b1aeaab7c5cbb9dba6b0121e8279249ccb6d19966651ab2a221734b"
 }

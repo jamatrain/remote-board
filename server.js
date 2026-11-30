@@ -222,6 +222,92 @@ const handleVerifyPin = (req, res) => {
 app.post('/api/verify-pin', handleVerifyPin);
 app.post('/api/stores/:slug/verify-pin', handleVerifyPin);
 
+// ============================================================================
+// TV PAIRING (QR & PIN ONBOARDING)
+// ============================================================================
+const tvPairingSessions = new Map();
+
+function cleanExpiredTvPairings() {
+  const now = Date.now();
+  for (const [tvId, session] of tvPairingSessions.entries()) {
+    if (now - session.createdAt > 15 * 60 * 1000) {
+      tvPairingSessions.delete(tvId);
+    }
+  }
+}
+setInterval(cleanExpiredTvPairings, 60 * 1000);
+
+app.post('/api/tv/pair-init', (req, res) => {
+  cleanExpiredTvPairings();
+  const rawId = req.body?.tvId || Math.random().toString(36).substring(2, 8).toUpperCase();
+  const tvId = String(rawId).trim().toUpperCase();
+  tvPairingSessions.set(tvId, {
+    createdAt: Date.now(),
+    paired: false,
+    storeSlug: null,
+    storeName: null
+  });
+  res.json({
+    success: true,
+    tvId,
+    pairPath: `/pair?tv=${tvId}`
+  });
+});
+
+app.get('/api/tv/pair-status', (req, res) => {
+  const tvId = String(req.query?.tvId || '').trim().toUpperCase();
+  if (!tvId || !tvPairingSessions.has(tvId)) {
+    return res.json({ success: true, paired: false, expired: true });
+  }
+  const session = tvPairingSessions.get(tvId);
+  res.json({
+    success: true,
+    paired: Boolean(session.paired),
+    storeSlug: session.storeSlug,
+    storeName: session.storeName
+  });
+});
+
+app.post('/api/tv/pair-confirm', (req, res) => {
+  const { tvId, pin } = req.body || {};
+  const cleanTvId = String(tvId || '').trim().toUpperCase();
+  if (!cleanTvId || !tvPairingSessions.has(cleanTvId)) {
+    return res.status(404).json({ success: false, error: 'Código de pantalla no válido o expirado. Generá un nuevo código en la TV.' });
+  }
+
+  const store = storeRepository.findStoreByPin(pin);
+  if (!store) {
+    return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los 4 dígitos.' });
+  }
+
+  tvPairingSessions.set(cleanTvId, {
+    ...tvPairingSessions.get(cleanTvId),
+    paired: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio
+  });
+
+  res.json({
+    success: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio
+  });
+});
+
+app.post('/api/tv/login-pin', (req, res) => {
+  const { pin } = req.body || {};
+  const store = storeRepository.findStoreByPin(pin);
+  if (!store) {
+    return res.status(400).json({ success: false, error: 'PIN no encontrado o incorrecto' });
+  }
+  res.json({
+    success: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio,
+    storeType: store.storeType || 'comercio'
+  });
+});
+
 const handleChangePin = (req, res) => {
   const slug = req.storeSlug;
   const { newPin } = req.body;

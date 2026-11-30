@@ -32,6 +32,15 @@ export function resolveLocationRoute() {
     return { mode: 'superadmin', storeSlug: DEFAULT_STORE_SLUG };
   }
 
+  // Ruta de vinculación móvil por escaneo de QR (/pair?tv=TV1234)
+  if (lowerPath === '/pair' || lowerPath === '/vincular' || params.get('view') === 'pair') {
+    return {
+      mode: 'pair',
+      tvId: params.get('tv') || params.get('pair') || '',
+      storeSlug: DEFAULT_STORE_SLUG
+    };
+  }
+
   // Rutas multi-comercio: /s/:slug y /s/:slug/tv
   const storeMatch = lowerPath.match(/^\/s\/([a-z0-9-]+)(?:\/(tv|board|admin))?$/);
   if (storeMatch) {
@@ -40,7 +49,8 @@ export function resolveLocationRoute() {
     const isTv = sub === 'tv' || sub === 'board' || params.get('view') === 'tv' || hash.includes('tv');
     return {
       mode: isTv ? 'tv' : 'admin',
-      storeSlug: slug
+      storeSlug: slug,
+      isExplicitStore: true
     };
   }
 
@@ -55,7 +65,8 @@ export function resolveLocationRoute() {
 
   return {
     mode: isTv ? 'tv' : 'admin',
-    storeSlug: slug
+    storeSlug: slug,
+    isExplicitStore: Boolean(queryStore)
   };
 }
 
