@@ -535,6 +535,61 @@ app.get('/api/events', handleSseEvents);
 app.get('/api/stores/:slug/events', handleSseEvents);
 
 // ============================================================================
+// DISTRIBUCIÓN Y AUTO-ACTUALIZACIÓN (OTA) DEL APK ANDROID TV
+// ============================================================================
+const TV_APK_DOWNLOAD_URL =
+  process.env.TV_APK_DOWNLOAD_URL ||
+  'https://github.com/jamatrain/remote-board/releases/latest/download/remote-board-tv.apk';
+const TV_APK_VERSION_URL =
+  process.env.TV_APK_VERSION_URL ||
+  'https://github.com/jamatrain/remote-board/releases/latest/download/version.json';
+
+let cachedTvVersion = null;
+let cachedTvVersionAt = 0;
+
+app.get(['/apk', '/descargar-tv', '/tv-apk'], (req, res) => {
+  res.redirect(302, TV_APK_DOWNLOAD_URL);
+});
+
+app.get('/api/tv/version', async (req, res) => {
+  const now = Date.now();
+  if (cachedTvVersion && now - cachedTvVersionAt < 5 * 60 * 1000) {
+    return res.json({ success: true, ...cachedTvVersion });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(TV_APK_VERSION_URL, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    clearTimeout(timer);
+
+    if (response.ok) {
+      const meta = await response.json();
+      cachedTvVersion = {
+        versionCode: Number(meta.versionCode) || 1,
+        versionName: String(meta.versionName || '1.0.0'),
+        downloadUrl: meta.downloadUrl || TV_APK_DOWNLOAD_URL,
+        publishedAt: meta.publishedAt || null
+      };
+      cachedTvVersionAt = now;
+      return res.json({ success: true, ...cachedTvVersion });
+    }
+  } catch (err) {
+    // Fallback silencioso si GitHub Release aún no existe o hay timeout
+  }
+
+  return res.json({
+    success: true,
+    versionCode: Number(process.env.TV_APK_VERSION_CODE || 1),
+    versionName: process.env.TV_APK_VERSION_NAME || '1.0.0',
+    downloadUrl: TV_APK_DOWNLOAD_URL
+  });
+});
+
+// ============================================================================
 // AUTO-SYNC PERIÓDICO & ARRANQUE
 // ============================================================================
 setInterval(async () => {

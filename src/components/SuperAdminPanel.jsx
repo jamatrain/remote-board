@@ -12,7 +12,8 @@ import {
   ExternalLink,
   Lock,
   Megaphone,
-  Dices
+  Dices,
+  Download
 } from 'lucide-react';
 import { normalizeStoreSlug, getStoreTvPath, getStoreAdminPath } from '../utils/storeContext';
 
@@ -269,6 +270,41 @@ export function SuperAdminPanel() {
             <p className="text-2xl font-black text-yellow-300 mt-1">
               $ {(activePaidCount * 1090).toLocaleString('es-UY')}
             </p>
+          </div>
+        </section>
+
+        {/* Barra de descarga rápida del APK Cliente Android TV */}
+        <section className="bg-gray-900/90 border border-blue-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-400 flex items-center justify-center flex-shrink-0">
+              <Tv className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-black text-white uppercase tracking-wide">
+                App Cliente Android TV (APK Directo)
+              </h3>
+              <p className="text-[11px] text-gray-400 truncate font-mono">
+                {typeof window !== 'undefined' ? `${window.location.origin}/apk` : '/apk'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => copyText('tv-apk-link', `${window.location.origin}/apk`)}
+              className="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-xs font-bold text-blue-300 rounded-xl border border-gray-700 flex items-center gap-1.5 transition"
+            >
+              {copiedId === 'tv-apk-link' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedId === 'tv-apk-link' ? 'Copiado' : 'Copiar Link'}
+            </button>
+            <a
+              href="/apk"
+              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-xs font-black text-white rounded-xl flex items-center gap-1.5 shadow transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Descargar APK
+            </a>
           </div>
         </section>
 

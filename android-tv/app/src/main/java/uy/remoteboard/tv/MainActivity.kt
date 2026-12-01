@@ -3,8 +3,10 @@ package uy.remoteboard.tv
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -24,7 +26,14 @@ import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -43,6 +52,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_SERVER_URL = "server_url"
         const val DEFAULT_URL = "https://kiosko-belvedere.onrender.com/tv"
         const val RETRY_DELAY_MS = 5000L
+        const val UPDATE_CHECK_DELAY_MS = 10000L
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +71,11 @@ class MainActivity : AppCompatActivity() {
         applyImmersiveFullscreen()
         setupWebView()
         loadTargetUrl()
+
+        // Chequeo silencioso de actualizaciones OTA 10s después del arranque
+        handler.postDelayed({
+            checkForAppUpdate(silent = true)
+        }, UPDATE_CHECK_DELAY_MS)
     }
 
     override fun onResume() {
@@ -114,7 +129,7 @@ class MainActivity : AppCompatActivity() {
         settings.cacheMode = WebSettings.LOAD_DEFAULT
 
         val defaultUserAgent = settings.userAgentString
-        settings.userAgentString = "$defaultUserAgent RemoteBoardTV/1.0"
+        settings.userAgentString = "$defaultUserAgent RemoteBoardTV/${BuildConfig.VERSION_NAME}"
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
@@ -162,6 +177,16 @@ class MainActivity : AppCompatActivity() {
         return prefs.getString(KEY_SERVER_URL, DEFAULT_URL) ?: DEFAULT_URL
     }
 
+    private fun getServerOrigin(): String {
+        return try {
+            val uri = Uri.parse(getTargetUrl())
+            val portPart = if (uri.port != -1) ":${uri.port}" else ""
+            "${uri.scheme}://${uri.host}$portPart"
+        } catch (_: Exception) {
+            "https://kiosko-belvedere.onrender.com"
+        }
+    }
+
     private fun loadTargetUrl() {
         val url = getTargetUrl()
         tvStatus.text = "Conectando con el servidor..."
@@ -204,6 +229,7 @@ class MainActivity : AppCompatActivity() {
             "Recargar Tablero",
             "Cambiar URL del Servidor",
             "Desvincular Pantalla (Restablecer PIN)",
+            "Buscar Actualizaciones (v${BuildConfig.VERSION_NAME})",
             "Cancelar"
         )
 
@@ -211,19 +237,15 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Configuración de Pantalla TV")
             .setItems(options) { dialog, which ->
                 when (which) {
-                    0 -> {
-                        webView.reload()
-                    }
-                    1 -> {
-                        showChangeUrlDialog()
-                    }
+                    0 -> webView.reload()
+                    1 -> showChangeUrlDialog()
                     2 -> {
-                        // Limpiar almacenamiento local del WebView para desvincular
                         webView.evaluateJavascript(
                             "localStorage.removeItem('kb_tv_store_slug'); window.location.reload();",
                             null
                         )
                     }
+                    3 -> checkForAppUpdate(silent = false)
                     else -> dialog.dismiss()
                 }
             }
@@ -250,5 +272,145 @@ class MainActivity : AppCompatActivity() {
                 loadTargetUrl()
             }
             .show()
+    }
+
+    // ============================================================================
+    // AUTO-ACTUALIZACIÓN OTA DEL APK
+    // ============================================================================
+    private fun checkForAppUpdate(silent: Boolean) {
+        if (!silent) {
+            Toast.makeText(this, "Buscando actualizaciones...", Toast.LENGTH_SHORT).show()
+        }
+
+        Thread {
+            try {
+                val endpoint = "${getServerOrigin()}/api/tv/version"
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    requestMethod = "GET"
+                }
+
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                    conn.disconnect()
+                    if (!silent) {
+                        runOnUiThread {
+                            Toast.makeText(this, "No se pudo consultar actualizaciones", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    return@Thread
+                }
+
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+
+                val json = JSONObject(body)
+                val remoteCode = json.optInt("versionCode", 1)
+                val remoteName = json.optString("versionName", "1.0.0")
+                val downloadUrl = json.optString("downloadUrl", "${getServerOrigin()}/apk")
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (remoteCode > BuildConfig.VERSION_CODE) {
+                        AlertDialog.Builder(this)
+                            .setTitle("Nueva versión disponible (v$remoteName)")
+                            .setMessage("Hay una actualización de Remote Board TV lista para instalar. ¿Querés descargarla e instalarla ahora?")
+                            .setPositiveButton("Actualizar Ahora") { _, _ ->
+                                downloadAndInstallApk(downloadUrl)
+                            }
+                            .setNegativeButton("Más Tarde", null)
+                            .show()
+                    } else if (!silent) {
+                        Toast.makeText(
+                            this,
+                            "Ya tenés la última versión (v${BuildConfig.VERSION_NAME})",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            } catch (_: Exception) {
+                if (!silent) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Error buscando actualizaciones", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun openConnectionFollowingRedirects(startUrl: String, maxRedirects: Int = 5): HttpURLConnection {
+        var currentUrl = startUrl
+        var redirects = 0
+        while (redirects < maxRedirects) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 15000
+                readTimeout = 30000
+                requestMethod = "GET"
+            }
+            val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                code == HttpURLConnection.HTTP_MOVED_PERM ||
+                code == HttpURLConnection.HTTP_SEE_OTHER ||
+                code == 307 || code == 308
+            ) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) throw IllegalStateException("Redirect sin Location")
+                currentUrl = location
+                redirects++
+            } else {
+                return conn
+            }
+        }
+        throw IllegalStateException("Demasiados redirects al descargar el APK")
+    }
+
+    private fun downloadAndInstallApk(downloadUrl: String) {
+        Toast.makeText(this, "Descargando actualización...", Toast.LENGTH_LONG).show()
+
+        Thread {
+            try {
+                val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                val apkFile = File(updatesDir, "remote-board-tv.apk")
+
+                val conn = openConnectionFollowingRedirects(downloadUrl)
+                if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                    conn.disconnect()
+                    throw IllegalStateException("HTTP ${conn.responseCode}")
+                }
+
+                conn.inputStream.use { input ->
+                    FileOutputStream(apkFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                conn.disconnect()
+
+                val apkUri = FileProvider.getUriForFile(
+                    this,
+                    "${BuildConfig.APPLICATION_ID}.fileprovider",
+                    apkFile
+                )
+
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+
+                runOnUiThread {
+                    startActivity(installIntent)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "No se pudo descargar la actualización: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
     }
 }
