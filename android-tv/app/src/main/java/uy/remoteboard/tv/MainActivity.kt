@@ -119,6 +119,9 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        // Forzar aceleración por hardware (GPU) para banners y animaciones fluidas en TV Box
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true

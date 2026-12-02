@@ -57,14 +57,15 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
   });
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  const [slideResetTick, setSlideResetTick] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [connected, setConnected] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [syncToast, setSyncToast] = useState(false);
 
   const slidesCountRef = useRef(1);
   const slidesListRef = useRef([]);
+  const sseConnectedRef = useRef(false);
   const cmdStorageKey = `rb_last_cmd_${storeSlug}`;
   const lastProcessedCmdIdRef = useRef(() => {
     try {
@@ -130,10 +131,10 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
     }
     if (cmd.action === 'next') {
       setCurrentSlideIndex((prev) => (prev + 1) % count);
-      setProgress(0);
+      setSlideResetTick((t) => t + 1);
     } else if (cmd.action === 'prev') {
       setCurrentSlideIndex((prev) => (prev - 1 + count) % count);
-      setProgress(0);
+      setSlideResetTick((t) => t + 1);
     } else if (cmd.action === 'pause') {
       setIsPaused(true);
     } else if (cmd.action === 'resume') {
@@ -147,11 +148,11 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
         );
         if (idxById >= 0) {
           setCurrentSlideIndex(idxById);
-          setProgress(0);
+          setSlideResetTick((t) => t + 1);
         }
       } else if (typeof cmd.slideIndex === 'number') {
         setCurrentSlideIndex(cmd.slideIndex % count);
-        setProgress(0);
+        setSlideResetTick((t) => t + 1);
       }
     }
     if (typeof cmd.isPaused === 'boolean') {
@@ -231,6 +232,7 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
         eventSource = new EventSource(`${apiBase}/events`);
 
         eventSource.onopen = () => {
+          sseConnectedRef.current = true;
           setConnected(true);
         };
 
@@ -258,6 +260,7 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
         };
 
         eventSource.onerror = () => {
+          sseConnectedRef.current = false;
           setConnected(false);
           if (eventSource) {
             eventSource.close();
@@ -270,7 +273,13 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
     };
 
     connectSSE();
-    fallbackInterval = setInterval(fetchData, 3000);
+    // Polling liviano de respaldo: 15s si SSE está vivo (evita micro-tirones en TV Box), 5s si SSE cayó
+    let pollTickCount = 0;
+    fallbackInterval = setInterval(() => {
+      pollTickCount++;
+      if (sseConnectedRef.current && pollTickCount % 3 !== 0) return;
+      fetchData();
+    }, 5000);
 
     return () => {
       if (eventSource) eventSource.close();
@@ -418,27 +427,31 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
   slidesCountRef.current = Math.max(1, slides.length);
   const durationSec = Math.max(5, parseInt(data?.rotationSeconds, 10) || 60);
 
+  // Modo alto rendimiento para Android TV Box / WebView (evita re-rasterización CPU de SVGs)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const ua = navigator.userAgent || '';
+    const isAndroidTvWebView = /RemoteBoardTV|Android.*wv|AFT|BRAVIA|SmartTV|TV/i.test(ua);
+    if (isAndroidTvWebView) {
+      document.documentElement.classList.add('tv-performance-mode');
+    }
+    return () => {
+      document.documentElement.classList.remove('tv-performance-mode');
+    };
+  }, []);
+
   useEffect(() => {
     if (slides.length <= 1 || isPaused) {
-      setProgress(0);
       return;
     }
 
-    const intervalMs = 200;
-    const stepIncrement = (intervalMs / (durationSec * 1000)) * 100;
+    const timer = setTimeout(() => {
+      setCurrentSlideIndex((old) => (old + 1) % slides.length);
+      setSlideResetTick((t) => t + 1);
+    }, durationSec * 1000);
 
-    const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev + stepIncrement >= 100) {
-          setCurrentSlideIndex((old) => (old + 1) % slides.length);
-          return 0;
-        }
-        return prev + stepIncrement;
-      });
-    }, intervalMs);
-
-    return () => clearInterval(timer);
-  }, [slides.length, durationSec, isPaused]);
+    return () => clearTimeout(timer);
+  }, [slides.length, durationSec, isPaused, currentSlideIndex, slideResetTick]);
 
   useEffect(() => {
     if (currentSlideIndex >= slides.length && slides.length > 0) {
@@ -448,12 +461,12 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
 
   const handleNext = () => {
     setCurrentSlideIndex((prev) => (prev + 1) % (slides.length || 1));
-    setProgress(0);
+    setSlideResetTick((t) => t + 1);
   };
 
   const handlePrev = () => {
     setCurrentSlideIndex((prev) => (prev - 1 + slides.length) % (slides.length || 1));
-    setProgress(0);
+    setSlideResetTick((t) => t + 1);
   };
 
   const toggleFullscreen = () => {
@@ -587,14 +600,19 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
     <div className="w-screen h-screen bg-black flex items-center justify-center overflow-hidden select-none">
       <div className="relative w-full h-full flex flex-col overflow-hidden">
         {slides.length > 1 && (
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-black/40 z-50">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-black/40 z-50 overflow-hidden">
             <div
-              className={`h-full transition-all duration-200 ease-linear ${
+              key={`${activeSlide.id}-${currentSlideIndex}-${slideResetTick}-${durationSec}-${isPaused}`}
+              className={`h-full w-full ${
                 isPaused
-                  ? 'bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.9)]'
-                  : 'bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.9)]'
+                  ? 'bg-amber-500'
+                  : 'bg-yellow-400 tv-progress-bar'
               }`}
-              style={{ width: isPaused ? '100%' : `${progress}%` }}
+              style={
+                isPaused
+                  ? undefined
+                  : { animationDuration: `${durationSec}s` }
+              }
             />
           </div>
         )}

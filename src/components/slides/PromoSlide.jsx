@@ -1233,8 +1233,8 @@ function SeasonalScenography({ tema }) {
   // 6. CLÁSICOS: Sunburst radial animado de alto impacto
   // =========================================================================
   return (
-    <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 z-[1]">
-      <svg viewBox="0 0 200 200" className="w-[180vh] h-[180vh] animate-spin-slow">
+    <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20 z-[1] overflow-hidden">
+      <svg viewBox="0 0 200 200" className="w-[120vh] h-[120vh] animate-spin-slow will-change-transform">
         <g fill="#ffffff">
           <polygon points="100,100 85,0 115,0" />
           <polygon points="100,100 170,30 185,55" />
