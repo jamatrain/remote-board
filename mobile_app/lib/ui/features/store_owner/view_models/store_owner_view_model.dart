@@ -166,7 +166,7 @@ class StoreOwnerViewModel extends ChangeNotifier {
     _isSaving = true;
     notifyListeners();
     try {
-      final msg = await repository.syncLaBanca();
+      final msg = await repository.syncLaBanca(currentBoard: _board);
       await loadBoard();
       return msg;
     } catch (e) {

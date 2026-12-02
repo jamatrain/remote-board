@@ -255,6 +255,34 @@ class RemoteBoardApi {
     _throwIfError(res, body);
   }
 
+  Future<BoardData> pushGlobalDraws({
+    required String slug,
+    required String pin,
+    required Map<String, dynamic> drawsPayload,
+  }) async {
+    final payload = <String, dynamic>{
+      ...drawsPayload,
+      '_syncGlobalDraws': true,
+      '_preserveConfigTimestamp': true,
+    };
+    final res = await _client
+        .post(
+          _uri('/api/stores/${Uri.encodeComponent(slug)}/data'),
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            'Accept': 'application/json',
+            'x-admin-pin': pin.trim(),
+          },
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 25));
+
+    final body = _decodeJson(res);
+    _throwIfError(res, body);
+    final updated = body['data'] as Map<String, dynamic>?;
+    return updated != null ? BoardData.fromJson(updated) : BoardData.fromJson(body);
+  }
+
   Future<String> syncLaBanca({
     required String slug,
     required String pin,

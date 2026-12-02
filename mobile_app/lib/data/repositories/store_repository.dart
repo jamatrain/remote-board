@@ -1,4 +1,5 @@
 import '../models/board_data.dart';
+import '../services/labanca_direct_client.dart';
 import '../services/remote_board_api.dart';
 
 class StoreRepository {
@@ -48,7 +49,21 @@ class StoreRepository {
     pin = newPin;
   }
 
-  Future<String> syncLaBanca() {
-    return api.syncLaBanca(slug: storeSlug, pin: pin);
+  Future<String> syncLaBanca({BoardData? currentBoard}) async {
+    try {
+      final directClient = LaBancaDirectClient();
+      final directRes = await directClient.fetchLatestDraws(currentBoard);
+      if (directRes.updated) {
+        await api.pushGlobalDraws(
+          slug: storeSlug,
+          pin: pin,
+          drawsPayload: directRes.drawsPayload,
+        );
+      }
+      return directRes.summary;
+    } catch (_) {
+      // Fallback al servidor Render si la red del teléfono no puede acceder directo
+      return api.syncLaBanca(slug: storeSlug, pin: pin);
+    }
   }
 }
