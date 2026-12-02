@@ -25,14 +25,16 @@
 [Red Eléctrica Kiosko] 
          │
          ▼
-[Android TV Box: MXQ Pro 4K 5G] ──── HDMI ────▶ [TV Spica LED 32"]
+[Android TV Box: MXQ Pro 4K 5G / Smart TV] ──── HDMI ────▶ [TV Spica LED 32"]
    │ (Auto-boot al encender)
    ▼
-[Fully Kiosk Browser (Fully Factory GmbH)]
+[Cliente Android TV Kiosk APK (uy.remoteboard.tv) / Fully Kiosk]
    │ • Start URL: https://kiosko-belvedere.onrender.com/tv
-   │ • Modo Kiosk: Fullscreen sin barras de Android
-   │ • Keep Screen On: Sin reposo ni apagado de display
-   │ • Auto-reconnect: Reintenta ante demoras del Wi-Fi
+   │ • Auto-arranque: BroadcastReceiver BOOT_COMPLETED
+   │ • Modo Kiosk: Fullscreen inmersivo sin barras de Android
+   │ • Keep Screen On: FLAG_KEEP_SCREEN_ON (sin reposo ni apagado de display)
+   │ • Auto-reconnect: Bucle nativo de reintento ante demoras del Wi-Fi / Cold-start
+   │ • Vinculación Onboarding: QR dinámico + teclado en pantalla para control remoto
    ▼
 [Render Cloud Service (Docker linux/amd64)]
 ```
@@ -171,6 +173,10 @@ interface PromoSlide {
 | `POST` | `/api/verify-pin`| Ninguna | Valida el PIN contra el hash SHA-256. |
 | `POST` | `/api/change-pin`| `x-admin-pin: <PIN>` | Actualiza el PIN maestro en el servidor. |
 | `POST` | `/api/sync` | `x-admin-pin: <PIN>` | Endpoint fallback de consulta al backend contra la API de La Banca. |
+| `POST` | `/api/tv/pair-init` | Ninguna | Registra una sesión de emparejamiento para una pantalla TV y genera código/URL. |
+| `GET` | `/api/tv/pair-status` | Ninguna (`?tvId=...`) | Polling de la TV para detectar vinculación completada desde smartphone. |
+| `POST` | `/api/tv/pair-confirm`| Ninguna (`{ tvId, pin }`) | Vincula una pantalla TV a un comercio mediante PIN ingresado en smartphone. |
+| `POST` | `/api/tv/login-pin` | Ninguna (`{ pin }`) | Vinculación directa desde el TV mediante control remoto. |
 
 ---
 

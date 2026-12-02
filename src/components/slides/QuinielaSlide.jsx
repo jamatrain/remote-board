@@ -2,7 +2,7 @@ import React from 'react';
 import { QuinielaLogo } from '../common/Logos';
 import { OfficialFooter } from '../common/OfficialFooter';
 
-export function QuinielaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numeros = [] }) {
+export function QuinielaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numeros = [], storeName = 'Kiosko Belvedere' }) {
   // 10 items in Left Column (01-10) and 10 in Right Column (11-20)
   const leftCol = Array.from({ length: 10 }, (_, i) => ({
     pos: String(i + 1).padStart(2, '0'),
@@ -50,7 +50,7 @@ export function QuinielaSlide({ turno = 'VESPERTINA', fecha = '19/11/26', numero
 
         {/* Legal Footer */}
         <div className="w-full border-t border-white/20 pt-2">
-          <OfficialFooter />
+          <OfficialFooter storeName={storeName} />
         </div>
       </div>
 

@@ -2,20 +2,24 @@ import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
-import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { syncWithLaBanca } from './src/services/labanca.js';
-import { isRemoteStorageEnabled, loadFromRemoteStorage, saveToRemoteStorage } from './src/services/remoteStorage.js';
+import {
+  storeRepository,
+  normalizeSlug,
+  DEFAULT_STORE_SLUG
+} from './src/services/storeRepository.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const DATA_FILE = path.join(__dirname, 'data', 'board-data.json');
+const MASTER_ADMIN_KEY = process.env.MASTER_ADMIN_KEY || process.env.ADMIN_PIN || '4355';
+const INTERNAL_SYNC_SECRET = process.env.SYNC_SECRET || MASTER_ADMIN_KEY;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 // Prevent TV browser from caching outdated HTML/JS bundles
 app.use((req, res, next) => {
@@ -25,179 +29,341 @@ app.use((req, res, next) => {
   next();
 });
 
-// Load initial data
-function readData() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) {
-      const defaultData = {
-        updatedAt: new Date().toISOString(),
-        rotationSeconds: 60,
-        activeScreens: {
-          quinielaVespertina: true,
-          tombolaVespertina: true,
-          quinielaNocturna: true,
-          tombolaNocturna: true,
-          cincoDeOro: true
-        },
-        fechaGeneral: '',
-        quinielaVespertina: { fecha: '', numeros: Array(20).fill('') },
-        tombolaVespertina: { fecha: '', numeros: Array(20).fill('') },
-        quinielaNocturna: { fecha: '', numeros: Array(20).fill('') },
-        tombolaNocturna: { fecha: '', numeros: Array(20).fill('') },
-        cincoDeOro: { pozoOro: '$ 0', pozoRevancha: '$ 0', proximoSorteo: '' },
-        promociones: []
-      };
-      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-      fs.writeFileSync(DATA_FILE, JSON.stringify(defaultData, null, 2), 'utf-8');
-      return defaultData;
-    }
-    const content = fs.readFileSync(DATA_FILE, 'utf-8');
-    return JSON.parse(content);
-  } catch (err) {
-    console.error('Error leyendo data:', err);
-    return {};
+// Helper: Resolve storeSlug from path param, query string, header or default ('belvedere')
+function resolveRequestSlug(req) {
+  const raw =
+    req.params?.slug ||
+    req.query?.store ||
+    req.headers['x-store-slug'] ||
+    req.body?.storeSlug ||
+    DEFAULT_STORE_SLUG;
+  return normalizeSlug(raw);
+}
+
+// ============================================================================
+// SSE BROKER PARTICIONADO POR SALA (1 Sala = 1 Comercio / Kiosko)
+// ============================================================================
+const sseRooms = new Map(); // Map<storeSlug, Set<{ id, res, connectedAt }>>
+
+function getRoom(slug) {
+  const clean = normalizeSlug(slug);
+  if (!sseRooms.has(clean)) {
+    sseRooms.set(clean, new Set());
   }
+  return sseRooms.get(clean);
 }
 
-function writeLocalData(data) {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+function getConnectedTvCount(slug) {
+  const clean = normalizeSlug(slug);
+  return sseRooms.get(clean)?.size || 0;
 }
 
-function saveData(data) {
-  writeLocalData(data);
-  if (isRemoteStorageEnabled()) {
-    saveToRemoteStorage(data);
-  }
-}
+function broadcastStoreUpdate(slug) {
+  const clean = normalizeSlug(slug);
+  const room = sseRooms.get(clean);
+  if (!room || room.size === 0) return;
 
-// Clients connected via Server-Sent Events (SSE)
-let sseClients = [];
+  const view = storeRepository.buildBoardView(clean);
+  if (!view) return;
 
-function broadcastUpdate(data) {
-  const payload = `data: ${JSON.stringify(data)}\n\n`;
-  sseClients.forEach(client => {
+  const payload = `data: ${JSON.stringify(view)}\n\n`;
+  room.forEach((client) => {
     try {
       client.res.write(payload);
     } catch (e) {
-      console.error('Error enviando SSE al cliente:', e);
+      console.error(`Error enviando SSE al comercio ${clean}:`, e);
     }
   });
 }
 
-function broadcastControl(command) {
+function broadcastAllStoresUpdate() {
+  for (const [slug, room] of sseRooms.entries()) {
+    if (!room || room.size === 0) continue;
+    const view = storeRepository.buildBoardView(slug);
+    if (!view) continue;
+    const payload = `data: ${JSON.stringify(view)}\n\n`;
+    room.forEach((client) => {
+      try {
+        client.res.write(payload);
+      } catch (e) {
+        console.error(`Error enviando broadcast global SSE a ${slug}:`, e);
+      }
+    });
+  }
+}
+
+function broadcastStoreControl(slug, command) {
+  const clean = normalizeSlug(slug);
+  const room = sseRooms.get(clean);
+  if (!room || room.size === 0) return;
+
   const payload = `data: ${JSON.stringify({ _type: 'control', ...command })}\n\n`;
-  sseClients.forEach(client => {
+  room.forEach((client) => {
     try {
       client.res.write(payload);
     } catch (e) {
-      console.error('Error enviando comando SSE:', e);
+      console.error(`Error enviando comando SSE a ${clean}:`, e);
     }
   });
 }
 
-// Security: SHA-256 Hashing for 4-digit Admin PIN
-function hashPin(pin) {
-  return crypto.createHash('sha256').update(String(pin || '').trim()).digest('hex');
+function broadcastStoreDeleted(slug) {
+  const clean = normalizeSlug(slug);
+  const room = sseRooms.get(clean);
+  if (!room || room.size === 0) return;
+
+  const payload = `data: ${JSON.stringify({ _type: 'deleted', storeSlug: clean })}\n\n`;
+  room.forEach((client) => {
+    try {
+      client.res.write(payload);
+      client.res.end();
+    } catch (e) {
+      // ignore
+    }
+  });
+  sseRooms.delete(clean);
 }
-const DEFAULT_PIN = process.env.ADMIN_PIN || '4355';
-const DEFAULT_PIN_HASH = hashPin(DEFAULT_PIN);
 
-function verifyPinMiddleware(req, res, next) {
-  const current = readData();
-  const validHash = current.pinHash || DEFAULT_PIN_HASH;
+// ============================================================================
+// MIDDLEWARES DE SEGURIDAD (PIN POR COMERCIO & MASTER KEY SUPERADMIN)
+// ============================================================================
+function verifyStorePinMiddleware(req, res, next) {
+  const slug = resolveRequestSlug(req);
+  const store = storeRepository.getStore(slug);
+  if (!store) {
+    return res.status(404).json({ success: false, error: `Comercio '${slug}' no registrado` });
+  }
+  if (store.planStatus === 'suspended') {
+    return res.status(403).json({
+      success: false,
+      code: 'ACCOUNT_SUSPENDED',
+      error: 'Esta cuenta se encuentra suspendida. Contactá al soporte para reactivar el servicio.'
+    });
+  }
   const providedPin = req.headers['x-admin-pin'] || req.body?.adminPin || req.query?.pin;
-
-  if (!providedPin || (hashPin(providedPin) !== validHash && providedPin !== DEFAULT_PIN)) {
+  if (!storeRepository.verifyStorePin(slug, providedPin)) {
     return res.status(401).json({ success: false, error: 'PIN de seguridad incorrecto' });
+  }
+  req.storeSlug = slug;
+  next();
+}
+
+function verifyMasterAdminMiddleware(req, res, next) {
+  const key = req.headers['x-master-key'] || req.query?.masterKey || req.body?.masterKey;
+  if (!key || String(key).trim() !== String(MASTER_ADMIN_KEY).trim()) {
+    return res.status(401).json({ success: false, error: 'Clave maestra inválida' });
   }
   next();
 }
 
 // Cooldown to protect La Banca API against abuse / DoS
 let lastSyncTimestamp = 0;
-const SYNC_COOLDOWN_MS = 60 * 1000; // 60s minimum interval
+const SYNC_COOLDOWN_MS = 60 * 1000;
 
-// REST Endpoints
-app.get('/api/data', (req, res) => {
-  res.json(readData());
-});
+// ============================================================================
+// ENDPOINTS DE CARTELERÍA Y PANEL POR COMERCIO (Retrocompatibles + /api/stores/:slug)
+// ============================================================================
+const handleGetData = (req, res) => {
+  const slug = resolveRequestSlug(req);
+  const view = storeRepository.buildBoardView(slug);
+  if (!view) {
+    return res.status(404).json({
+      success: false,
+      error: `El comercio '${slug}' no existe en el sistema.`
+    });
+  }
+
+  // Si consulta el Android TV (vía Hotspot móvil), registrar heartbeat y ahorrar datos si no hubo cambios
+  if (req.query?.client === 'tv') {
+    storeRepository.recordTvHeartbeat(slug, view.updatedAt);
+    const clientSince = req.query?.since;
+    const clientCmdId = req.query?.cmdId ? Number(req.query.cmdId) : null;
+    const serverCmdId = view.lastCommand?.id || null;
+    if (clientSince && clientSince === view.updatedAt && clientCmdId === serverCmdId) {
+      return res.json({ _unchanged: true, updatedAt: view.updatedAt });
+    }
+  }
+
+  res.json(view);
+};
+
+app.get('/api/data', handleGetData);
+app.get('/api/stores/:slug/data', handleGetData);
+
+const handleTvStatus = (req, res) => {
+  const slug = resolveRequestSlug(req);
+  const status = storeRepository.getTvSyncStatus(slug, getConnectedTvCount(slug));
+  if (!status) {
+    return res.status(404).json({ success: false, error: 'Comercio no encontrado' });
+  }
+  res.json({ success: true, ...status });
+};
+
+app.get('/api/tv-status', handleTvStatus);
+app.get('/api/stores/:slug/tv-status', handleTvStatus);
 
 app.get('/api/storage-status', (req, res) => {
   res.json({
-    remoteStorageEnabled: isRemoteStorageEnabled(),
-    provider: isRemoteStorageEnabled() ? 'upstash-redis' : 'local-file'
+    remoteStorageEnabled: storeRepository.isSupabaseEnabled || storeRepository.isUpstashEnabled,
+    provider: storeRepository.storageProviderName
   });
 });
 
-// Check if a PIN is valid
-app.post('/api/verify-pin', (req, res) => {
+const handleVerifyPin = (req, res) => {
+  const slug = resolveRequestSlug(req);
+  if (!storeRepository.hasStore(slug)) {
+    return res.status(404).json({ success: false, valid: false, error: 'Comercio no encontrado' });
+  }
   const { pin } = req.body;
-  const current = readData();
-  const validHash = current.pinHash || DEFAULT_PIN_HASH;
-  const ok = (hashPin(pin) === validHash || pin === DEFAULT_PIN);
-  res.json({ success: ok, valid: ok });
+  const ok = storeRepository.verifyStorePin(slug, pin);
+  res.json({ success: ok, valid: ok, storeSlug: slug });
+};
+
+app.post('/api/verify-pin', handleVerifyPin);
+app.post('/api/stores/:slug/verify-pin', handleVerifyPin);
+
+// ============================================================================
+// TV PAIRING (QR & PIN ONBOARDING)
+// ============================================================================
+const tvPairingSessions = new Map();
+
+function cleanExpiredTvPairings() {
+  const now = Date.now();
+  for (const [tvId, session] of tvPairingSessions.entries()) {
+    if (now - session.createdAt > 15 * 60 * 1000) {
+      tvPairingSessions.delete(tvId);
+    }
+  }
+}
+setInterval(cleanExpiredTvPairings, 60 * 1000);
+
+app.post('/api/tv/pair-init', (req, res) => {
+  cleanExpiredTvPairings();
+  const rawId = req.body?.tvId || Math.random().toString(36).substring(2, 8).toUpperCase();
+  const tvId = String(rawId).trim().toUpperCase();
+  tvPairingSessions.set(tvId, {
+    createdAt: Date.now(),
+    paired: false,
+    storeSlug: null,
+    storeName: null
+  });
+  res.json({
+    success: true,
+    tvId,
+    pairPath: `/pair?tv=${tvId}`
+  });
 });
 
-// Change PIN (Requires current valid PIN)
-app.post('/api/change-pin', verifyPinMiddleware, (req, res) => {
+app.get('/api/tv/pair-status', (req, res) => {
+  const tvId = String(req.query?.tvId || '').trim().toUpperCase();
+  if (!tvId || !tvPairingSessions.has(tvId)) {
+    return res.json({ success: true, paired: false, expired: true });
+  }
+  const session = tvPairingSessions.get(tvId);
+  res.json({
+    success: true,
+    paired: Boolean(session.paired),
+    storeSlug: session.storeSlug,
+    storeName: session.storeName
+  });
+});
+
+app.post('/api/tv/pair-confirm', (req, res) => {
+  const { tvId, pin } = req.body || {};
+  const cleanTvId = String(tvId || '').trim().toUpperCase();
+  if (!cleanTvId || !tvPairingSessions.has(cleanTvId)) {
+    return res.status(404).json({ success: false, error: 'Código de pantalla no válido o expirado. Generá un nuevo código en la TV.' });
+  }
+
+  const store = storeRepository.findStoreByPin(pin);
+  if (!store) {
+    return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los 4 dígitos.' });
+  }
+
+  tvPairingSessions.set(cleanTvId, {
+    ...tvPairingSessions.get(cleanTvId),
+    paired: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio
+  });
+
+  res.json({
+    success: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio
+  });
+});
+
+app.post('/api/tv/login-pin', (req, res) => {
+  const { pin } = req.body || {};
+  const store = storeRepository.findStoreByPin(pin);
+  if (!store) {
+    return res.status(400).json({ success: false, error: 'PIN no encontrado o incorrecto' });
+  }
+  res.json({
+    success: true,
+    storeSlug: store.slug,
+    storeName: store.nombreComercio,
+    storeType: store.storeType || 'comercio'
+  });
+});
+
+const handleChangePin = (req, res) => {
+  const slug = req.storeSlug;
   const { newPin } = req.body;
   if (!newPin || String(newPin).trim().length !== 4 || isNaN(Number(newPin))) {
-    return res.status(400).json({ success: false, error: 'El nuevo PIN debe ser exactamente de 4 dígitos numéricos' });
+    return res.status(400).json({
+      success: false,
+      error: 'El nuevo PIN debe ser exactamente de 4 dígitos numéricos'
+    });
   }
-  const current = readData();
-  const updated = {
-    ...current,
-    pinHash: hashPin(newPin)
-  };
-  saveData(updated);
+  storeRepository.changeStorePin(slug, String(newPin).trim());
   res.json({ success: true, message: 'PIN actualizado exitosamente' });
-});
+};
 
-app.post('/api/data', verifyPinMiddleware, (req, res) => {
+app.post('/api/change-pin', verifyStorePinMiddleware, handleChangePin);
+app.post('/api/stores/:slug/change-pin', verifyStorePinMiddleware, handleChangePin);
+
+const handleSaveData = (req, res) => {
   try {
-    const current = readData();
-    const now = new Date().toISOString();
-    const updated = {
-      ...current,
-      ...req.body,
-      configUpdatedAt: req.body.configUpdatedAt || now,
-      updatedAt: now
-    };
-    saveData(updated);
-    broadcastUpdate(updated);
-    res.json({ success: true, data: updated });
+    const slug = req.storeSlug;
+    const { boardView, globalDrawsChanged } = storeRepository.saveStorePayload(slug, req.body || {});
+    if (globalDrawsChanged) {
+      broadcastAllStoresUpdate();
+    } else {
+      broadcastStoreUpdate(slug);
+    }
+    res.json({ success: true, data: boardView });
   } catch (err) {
-    console.error('Error guardando datos:', err);
+    console.error('Error guardando datos del comercio:', err);
     res.status(500).json({ success: false, error: 'Error al guardar los datos' });
   }
-});
+};
 
-// TV Remote Control Command (from iPhone to TV)
-app.post('/api/control', verifyPinMiddleware, (req, res) => {
-  const { action, slideIndex } = req.body;
-  const current = readData();
-  let isPaused = current.isPaused || false;
-  if (action === 'pause') isPaused = true;
-  else if (action === 'resume') isPaused = false;
-  else if (action === 'togglePause') isPaused = !isPaused;
+app.post('/api/data', verifyStorePinMiddleware, handleSaveData);
+app.post('/api/stores/:slug/data', verifyStorePinMiddleware, handleSaveData);
 
-  const command = { action, slideIndex, isPaused, id: Date.now() };
-
-  const updated = {
-    ...current,
-    isPaused,
-    lastCommand: command,
-    updatedAt: new Date().toISOString()
-  };
-  saveData(updated);
-  broadcastControl(command);
+const handleControl = (req, res) => {
+  const slug = req.storeSlug;
+  const { action, slideIndex, slideId } = req.body;
+  const command = storeRepository.recordControlCommand(slug, { action, slideIndex, slideId });
+  broadcastStoreControl(slug, command);
   res.json({ success: true, command });
-});
+};
 
-// Sync directly from official La Banca API (Protected by PIN & 60s Anti-DoS Cooldown)
-app.post('/api/sync', verifyPinMiddleware, async (req, res) => {
+app.post('/api/control', verifyStorePinMiddleware, handleControl);
+app.post('/api/stores/:slug/control', verifyStorePinMiddleware, handleControl);
+
+const handleSync = async (req, res) => {
   try {
+    const slug = req.storeSlug;
+    const store = storeRepository.getStore(slug);
+    if (store && store.storeType === 'comercio') {
+      return res.status(403).json({
+        success: false,
+        error: 'Este comercio está configurado exclusivamente para cartelería publicitaria.'
+      });
+    }
     const now = Date.now();
     if (now - lastSyncTimestamp < SYNC_COOLDOWN_MS) {
       const waitSec = Math.ceil((SYNC_COOLDOWN_MS - (now - lastSyncTimestamp)) / 1000);
@@ -206,20 +372,18 @@ app.post('/api/sync', verifyPinMiddleware, async (req, res) => {
         updated: false,
         cooldown: true,
         message: `Cooldown activo: esperá ${waitSec} segundos antes de volver a consultar los sorteos.`,
-        data: readData()
+        data: storeRepository.buildBoardView(slug)
       });
     }
 
     lastSyncTimestamp = now;
-    const current = readData();
-    const { result, updatedData } = await syncWithLaBanca(current);
+    const currentDraws = storeRepository.getGlobalDraws();
+    const { result, updatedData } = await syncWithLaBanca(currentDraws);
 
     if (result.updated) {
-      saveData(updatedData);
-      broadcastUpdate(updatedData);
-      console.log('⚡ [La Banca] Nuevos resultados guardados y emitidos al TV');
-    } else {
-      console.log('ℹ️ [La Banca] Resultados idénticos a los vigentes (primeros 10 coinciden). No se reenvía.');
+      storeRepository.updateGlobalDraws(updatedData);
+      broadcastAllStoresUpdate();
+      console.log('⚡ [La Banca Global] Nuevos resultados guardados y emitidos a todos los comercios');
     }
 
     res.json({
@@ -227,30 +391,132 @@ app.post('/api/sync', verifyPinMiddleware, async (req, res) => {
       updated: result.updated,
       error: result.error,
       details: result.details,
-      data: updatedData
+      data: storeRepository.buildBoardView(slug)
     });
   } catch (err) {
     console.error('Error en sync con La Banca:', err);
     res.status(500).json({ success: false, error: err.message });
   }
+};
+
+app.post('/api/sync', verifyStorePinMiddleware, handleSync);
+app.post('/api/stores/:slug/sync', verifyStorePinMiddleware, handleSync);
+
+// ============================================================================
+// ENDPOINT INTERNO PARA AGENTE POLLER CON IP URUGUAYA (ANTEL BRIDGE)
+// ============================================================================
+app.post('/api/internal/draws', (req, res) => {
+  const secret = req.headers['x-sync-secret'] || req.query?.secret;
+  if (!secret || String(secret).trim() !== String(INTERNAL_SYNC_SECRET).trim()) {
+    return res.status(401).json({ success: false, error: 'Sync secret inválido' });
+  }
+  const updatedDraws = storeRepository.updateGlobalDraws(req.body || {});
+  broadcastAllStoresUpdate();
+  console.log('🇺🇾 [Antel Bridge] Sorteos oficiales recibidos y distribuidos a todas las pantallas');
+  res.json({
+    success: true,
+    updatedAt: updatedDraws.updatedAt,
+    storesNotified: sseRooms.size
+  });
 });
 
-// SSE endpoint for live updates to the TV screen
-app.get('/api/events', (req, res) => {
+// ============================================================================
+// ENDPOINTS SUPER-ADMIN (Alta rápida de nuevos kioskos / salones en Montevideo)
+// ============================================================================
+app.get('/api/superadmin/stores', verifyMasterAdminMiddleware, (req, res) => {
+  const stores = storeRepository.listStores().map((s) => ({
+    ...s,
+    connectedTvs: getConnectedTvCount(s.slug)
+  }));
+  res.json({
+    success: true,
+    supabaseEnabled: storeRepository.isSupabaseEnabled,
+    supabaseLastError: storeRepository.supabaseLastError || null,
+    globalDrawsUpdatedAt: storeRepository.getGlobalDraws()?.updatedAt,
+    stores
+  });
+});
+
+app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, async (req, res) => {
+  try {
+    const store = storeRepository.createStore(req.body || {});
+    if (storeRepository.isSupabaseEnabled) {
+      await storeRepository._upsertStoreSupabase(store);
+    }
+    res.status(201).json({
+      success: true,
+      supabaseSynced: !storeRepository.supabaseLastError,
+      supabaseLastError: storeRepository.supabaseLastError || null,
+      store: {
+        slug: store.slug,
+        storeType: store.storeType,
+        nombreComercio: store.nombreComercio,
+        planStatus: store.planStatus,
+        tvPath: `/s/${store.slug}/tv`,
+        adminPath: `/s/${store.slug}`
+      }
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.patch('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, async (req, res) => {
+  try {
+    const updated = storeRepository.updateStoreAdminMeta(req.params.slug, req.body || {});
+    if (storeRepository.isSupabaseEnabled) {
+      await storeRepository._upsertStoreSupabase(updated);
+    }
+    broadcastStoreUpdate(updated.slug);
+    res.json({
+      success: true,
+      supabaseSynced: !storeRepository.supabaseLastError,
+      supabaseLastError: storeRepository.supabaseLastError || null,
+      store: updated
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, (req, res) => {
+  try {
+    const slug = normalizeSlug(req.params.slug);
+    const deleted = storeRepository.deleteStore(slug);
+    if (!deleted) {
+      return res.status(404).json({ success: false, error: 'Comercio no encontrado' });
+    }
+    broadcastStoreDeleted(slug);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// ============================================================================
+// SSE STREAM AISLADO POR COMERCIO
+// ============================================================================
+const handleSseEvents = (req, res) => {
+  const slug = resolveRequestSlug(req);
+  const initialView = storeRepository.buildBoardView(slug);
+  if (!initialView) {
+    return res.status(404).json({ success: false, error: 'Comercio no encontrado' });
+  }
+
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
-  const clientId = Date.now();
-  const newClient = { id: clientId, res };
-  sseClients.push(newClient);
+  const client = { id: `${slug}-${Date.now()}-${Math.random()}`, res, connectedAt: Date.now() };
+  const room = getRoom(slug);
+  room.add(client);
+  storeRepository.recordTvHeartbeat(slug, initialView.updatedAt);
 
-  // Send initial data immediately
-  res.write(`data: ${JSON.stringify(readData())}\n\n`);
+  // Send initial data for THIS store immediately
+  res.write(`data: ${JSON.stringify(initialView)}\n\n`);
 
-  // Keep-alive ping every 15 seconds
   const pingInterval = setInterval(() => {
     try {
       res.write(': ping\n\n');
@@ -261,24 +527,99 @@ app.get('/api/events', (req, res) => {
 
   req.on('close', () => {
     clearInterval(pingInterval);
-    sseClients = sseClients.filter(c => c.id !== clientId);
+    room.delete(client);
+  });
+};
+
+app.get('/api/events', handleSseEvents);
+app.get('/api/stores/:slug/events', handleSseEvents);
+
+// ============================================================================
+// DISTRIBUCIÓN Y AUTO-ACTUALIZACIÓN (OTA) DEL APK ANDROID TV
+// ============================================================================
+const TV_APK_DOWNLOAD_URL =
+  process.env.TV_APK_DOWNLOAD_URL ||
+  'https://github.com/jamatrain/remote-board/releases/latest/download/remote-board-tv.apk';
+const TV_APK_VERSION_URL =
+  process.env.TV_APK_VERSION_URL ||
+  'https://github.com/jamatrain/remote-board/releases/latest/download/version.json';
+
+let cachedTvVersion = null;
+let cachedTvVersionAt = 0;
+
+app.get(['/apk', '/descargar-tv', '/tv-apk'], (req, res) => {
+  res.redirect(302, TV_APK_DOWNLOAD_URL);
+});
+
+app.get('/api/tv/version', async (req, res) => {
+  const now = Date.now();
+  if (cachedTvVersion && now - cachedTvVersionAt < 5 * 60 * 1000) {
+    return res.json({ success: true, ...cachedTvVersion });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(TV_APK_VERSION_URL, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    clearTimeout(timer);
+
+    if (response.ok) {
+      const meta = await response.json();
+      cachedTvVersion = {
+        versionCode: Number(meta.versionCode) || 1,
+        versionName: String(meta.versionName || '1.0.0'),
+        downloadUrl: meta.downloadUrl || TV_APK_DOWNLOAD_URL,
+        publishedAt: meta.publishedAt || null
+      };
+      cachedTvVersionAt = now;
+      return res.json({ success: true, ...cachedTvVersion });
+    }
+  } catch (err) {
+    // Fallback silencioso si GitHub Release aún no existe o hay timeout
+  }
+
+  return res.json({
+    success: true,
+    versionCode: Number(process.env.TV_APK_VERSION_CODE || 1),
+    versionName: process.env.TV_APK_VERSION_NAME || '1.0.0',
+    downloadUrl: TV_APK_DOWNLOAD_URL
   });
 });
 
-// Automatic periodic sync with La Banca (every 1 hour - 60 minutes to protect against rate-limiting)
+// ============================================================================
+// AUTO-SYNC PERIÓDICO & ARRANQUE
+// ============================================================================
 setInterval(async () => {
   try {
-    const current = readData();
-    const { result, updatedData } = await syncWithLaBanca(current);
+    const currentDraws = storeRepository.getGlobalDraws();
+    const { result, updatedData } = await syncWithLaBanca(currentDraws);
     if (result.updated) {
-      saveData(updatedData);
-      broadcastUpdate(updatedData);
-      console.log('⚡ [Auto-Sync] Resultados actualizados automáticamente desde La Banca');
+      storeRepository.updateGlobalDraws(updatedData);
+      broadcastAllStoresUpdate();
+      console.log('⚡ [Auto-Sync Global] Resultados actualizados automáticamente desde La Banca');
     }
   } catch (e) {
     // Graceful catch
   }
 }, 60 * 60 * 1000);
+
+setTimeout(async () => {
+  await storeRepository.syncFromSupabaseOnBoot();
+  try {
+    const currentDraws = storeRepository.getGlobalDraws();
+    const { result, updatedData } = await syncWithLaBanca(currentDraws);
+    if (result.updated) {
+      storeRepository.updateGlobalDraws(updatedData);
+      broadcastAllStoresUpdate();
+      console.log('⚡ [Boot-Sync Global] Datos iniciales sincronizados con La Banca');
+    }
+  } catch (e) {
+    console.log('ℹ️ [Boot-Sync] Servidor iniciado con datos vigentes');
+  }
+}, 1500);
 
 // Serve frontend in production or if dist exists
 const distPath = path.join(__dirname, 'dist');
@@ -289,46 +630,6 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-async function hydrateFromRemoteStorage() {
-  const localSeed = readData();
-  if (!isRemoteStorageEnabled()) {
-    console.log('ℹ️ [Storage] Modo local (data/board-data.json). Configurá UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN para persistencia en la nube.');
-    return;
-  }
-
-  const remoteData = await loadFromRemoteStorage();
-  if (remoteData && (remoteData.activeScreens || remoteData.promociones || remoteData.quinielaVespertina)) {
-    writeLocalData(remoteData);
-    console.log('☁️ [Upstash] Estado restaurado desde Redis remoto');
-  } else {
-    const initialized = await saveToRemoteStorage(localSeed);
-    console.log(initialized
-      ? '☁️ [Upstash] Redis inicializado con data/board-data.json'
-      : '⚠️ [Upstash] No se pudo inicializar Redis; usando data/board-data.json local');
-  }
-}
-
-async function startServer() {
-  await hydrateFromRemoteStorage();
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor Remote-Board corriendo en http://0.0.0.0:${PORT}`);
-  });
-
-  // Initial sync on boot (después de hidratar desde Redis para no comparar contra el JSON semilla)
-  setTimeout(async () => {
-    try {
-      const current = readData();
-      const { result, updatedData } = await syncWithLaBanca(current);
-      if (result.updated) {
-        saveData(updatedData);
-        broadcastUpdate(updatedData);
-        console.log('⚡ [Boot-Sync] Datos iniciales sincronizados con La Banca');
-      }
-    } catch (e) {
-      console.log('ℹ️ [Boot-Sync] Servidor iniciado con datos vigentes');
-    }
-  }, 2000);
-}
-
-startServer();
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Servidor Multi-Comercio Remote-Board corriendo en http://0.0.0.0:${PORT}`);
+});

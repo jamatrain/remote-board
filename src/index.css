@@ -144,6 +144,112 @@
   will-change: transform;
 }
 
+@keyframes tvSway {
+  0%, 100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes tvFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(10px, -14px, 0) rotate(4deg);
+  }
+}
+
+@keyframes tvSnowFall {
+  0% {
+    transform: translate3d(0, -40px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(18px, 680px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes tvTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.animate-ornament-sway {
+  transform-origin: top center;
+  animation: tvSway 3.4s ease-in-out infinite;
+}
+
+.animate-ornament-sway-alt {
+  transform-origin: top center;
+  animation: tvSway 4.2s ease-in-out infinite reverse;
+}
+
+.animate-bat-float {
+  animation: tvFloatSlow 4s ease-in-out infinite;
+}
+
+.animate-snow-1 {
+  animation: tvSnowFall 7s linear infinite;
+}
+
+.animate-snow-2 {
+  animation: tvSnowFall 9.5s linear infinite 2.2s;
+}
+
+.animate-snow-3 {
+  animation: tvSnowFall 6.2s linear infinite 4s;
+}
+
+.animate-twinkle {
+  animation: tvTwinkle 1.8s ease-in-out infinite;
+}
+
+.animate-twinkle-delayed {
+  animation: tvTwinkle 2.2s ease-in-out infinite 0.9s;
+}
+
+/* Candy-cane festive border helper */
+.candy-stripe-bar {
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0px,
+    #dc2626 18px,
+    #ffffff 18px,
+    #ffffff 36px,
+    #15803d 36px,
+    #15803d 54px,
+    #facc15 54px,
+    #facc15 64px
+  );
+}
+
+/* Clearance yellow/black hazard tape */
+.hazard-stripe-bar {
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffea00 0px,
+    #ffea00 24px,
+    #0a0a0a 24px,
+    #0a0a0a 48px
+  );
+}
+
 /* Static, high-performance retail sunburst pattern */
 .sunburst-pattern {
   background-image: repeating-conic-gradient(

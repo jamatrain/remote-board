@@ -5,7 +5,8 @@ export function CincoDeOroSlide({
   pozoOro = '$ 16.500.000', 
   pozoRevancha = '$ 5.500.000', 
   proximoSorteo = 'Lunes 23',
-  tema = 'blue'
+  tema = 'blue',
+  storeName = 'Kiosko Belvedere'
 }) {
   const themes = {
     blue: {
@@ -91,7 +92,7 @@ export function CincoDeOroSlide({
         </div>
 
         <div className="w-full border-t border-white/20 pt-2">
-          <OfficialFooter textColor="text-white" />
+          <OfficialFooter textColor="text-white" storeName={storeName} />
         </div>
       </div>
 

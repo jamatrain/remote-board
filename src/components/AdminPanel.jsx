@@ -33,9 +33,26 @@ import {
   Upload,
   HardDrive,
   CheckCircle2,
-  Smartphone
+  Smartphone,
+  CreditCard
 } from 'lucide-react';
 import { syncWithLaBancaClient } from '../utils/labancaClient';
+import { PromoLivePreview } from './common/PromoLivePreview';
+import { PROMO_THEMES, PROMO_MODELS, QUICK_TEMPLATES } from './slides/PromoSlide';
+import {
+  DEFAULT_MEDIOS_PAGO,
+  PAYMENT_THEMES,
+  PAYMENT_METHODS_CATALOG,
+  PaymentLivePreview
+} from './slides/PaymentMethodsSlide';
+import {
+  DEFAULT_STORE_SLUG,
+  DEFAULT_STORE_NAME,
+  getStoreApiBase,
+  getStoreTvPath,
+  getPinStorageKey,
+  getTvBoxIpStorageKey
+} from '../utils/storeContext';
 import { 
   getLocalData, 
   saveLocalData, 
@@ -46,39 +63,60 @@ import {
   reconcileData 
 } from '../utils/localStore';
 
-export function AdminPanel() {
-  const [data, setData] = useState(() => getLocalData());
-  const [loading, setLoading] = useState(() => !hasLocalData());
-  const [localDbStatus, setLocalDbStatus] = useState(() => hasLocalData() ? 'cached' : 'empty');
+export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
+  const apiBase = getStoreApiBase(storeSlug);
+  const tvPath = getStoreTvPath(storeSlug);
+  const pinStorageKey = getPinStorageKey(storeSlug);
+  const tvBoxIpKey = getTvBoxIpStorageKey(storeSlug);
+  const isBelvedere = storeSlug === DEFAULT_STORE_SLUG;
+
+  const [storeNotFound, setStoreNotFound] = useState(false);
+  const [data, setData] = useState(() => getLocalData(storeSlug));
+  const [loading, setLoading] = useState(() => !hasLocalData(storeSlug));
+  const [localDbStatus, setLocalDbStatus] = useState(() => hasLocalData(storeSlug) ? 'cached' : 'empty');
   const [localSavedDate, setLocalSavedDate] = useState(() => {
-    const local = getLocalData();
+    const local = getLocalData(storeSlug);
     if (local?._localSavedAt) {
       const d = new Date(local._localSavedAt);
       return `${d.toLocaleDateString('es-UY')} ${d.toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}`;
     }
     return null;
   });
+  const storeName =
+    data?.nombreComercio ||
+    (isBelvedere
+      ? DEFAULT_STORE_NAME
+      : storeSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
+  const storeType = data?.storeType || (isBelvedere ? 'kiosko' : 'comercio');
+  const isComercio = storeType === 'comercio';
+
   const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState(null);
-  const [activeTab, setActiveTab] = useState('quinielaVesp');
+  const [activeTab, setActiveTab] = useState(() => (isBelvedere ? 'quinielaVesp' : 'kiosko'));
+
+  useEffect(() => {
+    if (isComercio && !['kiosko', 'pagos', 'config'].includes(activeTab)) {
+      setActiveTab('kiosko');
+    }
+  }, [isComercio, activeTab]);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [pasteTarget, setPasteTarget] = useState(null);
   const [pasteText, setPasteText] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // 4-Digit Security PIN State (Supports URL query param: ?pin=XXXX and localStorage)
+  // 4-Digit Security PIN State (Supports URL query param: ?pin=XXXX and localStorage per storeSlug)
   const [pin, setPin] = useState(() => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
       if (urlPin && urlPin.length === 4) {
-        localStorage.setItem('kb_admin_pin', urlPin);
+        localStorage.setItem(pinStorageKey, urlPin);
         return urlPin;
       }
-      return localStorage.getItem('kb_admin_pin') || '';
+      return localStorage.getItem(pinStorageKey) || '';
     } catch (e) {
       return '';
     }
@@ -88,7 +126,7 @@ export function AdminPanel() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
       if (urlPin && urlPin.length === 4) return true;
-      return !!localStorage.getItem('kb_admin_pin');
+      return !!localStorage.getItem(pinStorageKey);
     } catch (e) {
       return false;
     }
@@ -105,9 +143,10 @@ export function AdminPanel() {
   const [promoDraft, setPromoDraft] = useState({
     tag: 'SUPER PROMO',
     titulo: '',
-    subtitulo: 'Aprovechá hoy en Kiosko Belvedere',
+    subtitulo: 'Aprovechá hoy nuestras ofertas',
     precio: '$ 100',
-    nota: 'Hasta agotar stock | Kiosko Belvedere',
+    precioAnterior: '',
+    nota: 'Hasta agotar stock',
     tema: 'orange',
     modelo: 'inclinado'
   });
@@ -118,7 +157,7 @@ export function AdminPanel() {
   // IP local de la Android TV Box para lanzar Fully Kiosk vía Remote Admin
   const [tvBoxIp, setTvBoxIp] = useState(() => {
     try {
-      return localStorage.getItem('kb_tvbox_ip') || '';
+      return localStorage.getItem(tvBoxIpKey) || '';
     } catch {
       return '';
     }
@@ -131,7 +170,7 @@ export function AdminPanel() {
       return;
     }
     try {
-      const res = await fetch('/api/verify-pin', {
+      const res = await fetch(`${apiBase}/verify-pin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin: pinInput })
@@ -140,7 +179,7 @@ export function AdminPanel() {
       if (json.valid) {
         setPin(pinInput);
         setIsAuthenticated(true);
-        localStorage.setItem('kb_admin_pin', pinInput);
+        localStorage.setItem(pinStorageKey, pinInput);
         setPinError('');
       } else {
         setPinError('PIN incorrecto. Reintentá.');
@@ -157,7 +196,7 @@ export function AdminPanel() {
       return;
     }
     try {
-      const res = await fetch('/api/change-pin', {
+      const res = await fetch(`${apiBase}/change-pin`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -168,7 +207,7 @@ export function AdminPanel() {
       const json = await res.json();
       if (json.success) {
         setPin(newPinInput);
-        localStorage.setItem('kb_admin_pin', newPinInput);
+        localStorage.setItem(pinStorageKey, newPinInput);
         setChangePinSuccess(true);
         setNewPinInput('');
         setTimeout(() => {
@@ -184,7 +223,7 @@ export function AdminPanel() {
   };
 
   const handleLogoutPin = () => {
-    localStorage.removeItem('kb_admin_pin');
+    localStorage.removeItem(pinStorageKey);
     setPin('');
     setIsAuthenticated(false);
     setPinInput('');
@@ -192,35 +231,40 @@ export function AdminPanel() {
 
   const loadData = async () => {
     try {
-      const res = await fetch('/api/data');
+      const res = await fetch(`${apiBase}/data`);
+      if (res.status === 404) {
+        setStoreNotFound(true);
+        setLoading(false);
+        return;
+      }
       if (res.ok) {
         const serverJson = await res.json();
-        const localJson = getLocalData();
+        const localJson = getLocalData(storeSlug);
         const { dataToUse, shouldRepopulateServer } = reconcileData(serverJson, localJson);
 
         setData(dataToUse);
-        saveLocalData(dataToUse);
+        saveLocalData(dataToUse, storeSlug);
         setLocalDbStatus('synced');
         setLocalSavedDate(new Date().toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' }));
 
-        // Si el servidor de Render se reinició con la imagen Docker por defecto,
-        // restauramos automáticamente la configuración local del usuario en la nube y el TV
         if (shouldRepopulateServer) {
-          const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-          console.log('⚡ [Auto-Repoblar] Servidor reiniciado detectado. Restaurando configuración local...');
-          await fetch('/api/data', {
-            method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              'x-admin-pin': authPin
-            },
-            body: JSON.stringify(dataToUse)
-          });
+          const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+          if (authPin) {
+            console.log('⚡ [Auto-Repoblar] Servidor reiniciado detectado. Restaurando configuración local...');
+            await fetch(`${apiBase}/data`, {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'x-admin-pin': authPin
+              },
+              body: JSON.stringify(dataToUse)
+            });
+          }
         }
       }
     } catch (err) {
       console.warn('Error fetching data from server (usando base local):', err);
-      const localJson = getLocalData();
+      const localJson = getLocalData(storeSlug);
       if (localJson) {
         setData(localJson);
       }
@@ -232,14 +276,13 @@ export function AdminPanel() {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [storeSlug]);
 
   const handleSave = async (customData = null, { preserveConfigTimestamp = false } = {}) => {
-    // Sanitizar baseData: asegurarse de que nunca sea un evento de React o DOM
     let baseData = data;
     if (customData && typeof customData === 'object') {
       const isEvent = 'nativeEvent' in customData || 'target' in customData || '_reactName' in customData || typeof customData.preventDefault === 'function';
-      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.rotationSeconds)) {
+      if (!isEvent && (customData.activeScreens || customData.quinielaVespertina || customData.promociones || customData.mediosPago || customData.rotationSeconds || customData.nombreComercio)) {
         baseData = customData;
       }
     }
@@ -252,16 +295,15 @@ export function AdminPanel() {
         : new Date().toISOString()
     };
 
-    // 1. Guardar de inmediato en la base de datos local de este dispositivo
-    saveLocalData(toSave);
+    saveLocalData(toSave, storeSlug);
     const nowStr = new Date().toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' });
     setLocalSavedDate(nowStr);
     setLocalDbStatus('synced');
 
     setSaving(true);
     try {
-      const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-      const res = await fetch('/api/data', {
+      const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+      const res = await fetch(`${apiBase}/data`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -293,13 +335,13 @@ export function AdminPanel() {
     setSyncing(true);
     setSyncFeedback(null);
     try {
-      // 1. INTENTO DIRECTO DESDE EL NAVEGADOR (IP Local Uruguaya - sin bloqueo de Cloudflare en Render)
       try {
         const clientRes = await syncWithLaBancaClient(data);
         if (clientRes && !clientRes.error) {
           if (clientRes.result.updated) {
+            const payloadWithGlobalFlag = { ...clientRes.updatedData, _syncGlobalDraws: true };
             setData(clientRes.updatedData);
-            await handleSave(clientRes.updatedData, { preserveConfigTimestamp: true });
+            await handleSave(payloadWithGlobalFlag, { preserveConfigTimestamp: true });
             setSyncFeedback({
               updated: true,
               details: clientRes.result.details,
@@ -318,8 +360,7 @@ export function AdminPanel() {
         console.warn('Sync directo desde navegador falló, recurriendo al servidor:', clientErr);
       }
 
-      // 2. FALLBACK AL SERVIDOR EN CASO DE ERROR EN CLIENTE
-      const res = await fetch('/api/sync', { 
+      const res = await fetch(`${apiBase}/sync`, { 
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -361,17 +402,40 @@ export function AdminPanel() {
   };
 
   const [tvControlStatus, setTvControlStatus] = useState(null);
+  const [tvSyncInfo, setTvSyncInfo] = useState(null);
 
-  const sendTvControl = async (action, slideIndex = null) => {
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const pollTvStatus = async () => {
+      try {
+        const res = await fetch(`${apiBase}/tv-status?t=${Date.now()}`);
+        if (res.ok && !cancelled) {
+          const json = await res.json();
+          setTvSyncInfo(json);
+        }
+      } catch {
+        // Offline en el celular
+      }
+    };
+    pollTvStatus();
+    const id = setInterval(pollTvStatus, 4000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [isAuthenticated, apiBase, saveSuccess]);
+
+  const sendTvControl = async (action, slideIndex = null, slideId = null) => {
     try {
-      const authPin = pin || localStorage.getItem('kb_admin_pin') || '4355';
-      const res = await fetch('/api/control', {
+      const authPin = pin || localStorage.getItem(pinStorageKey) || (isBelvedere ? '4355' : '');
+      const res = await fetch(`${apiBase}/control`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
           'x-admin-pin': authPin
         },
-        body: JSON.stringify({ action, slideIndex })
+        body: JSON.stringify({ action, slideIndex, slideId })
       });
       if (res.status === 401) {
         handleLogoutPin();
@@ -404,12 +468,12 @@ export function AdminPanel() {
       if (!entered || !entered.trim()) return;
       const cleanIp = entered.trim().replace(/^https?:\/\//, '').replace(/:2323\/?$/, '').replace(/\/$/, '');
       setTvBoxIp(cleanIp);
-      localStorage.setItem('kb_tvbox_ip', cleanIp);
+      localStorage.setItem(tvBoxIpKey, cleanIp);
       ip = cleanIp;
     }
 
     const cleanIp = ip.trim().replace(/^https?:\/\//, '').replace(/:2323\/?$/, '').replace(/\/$/, '');
-    const targetUrl = encodeURIComponent('https://kiosko-belvedere.onrender.com/tv');
+    const targetUrl = encodeURIComponent(window.location.origin + tvPath);
     const authPass = '4355';
 
     // 1. Cargar la URL de la cartelería en Fully Kiosk
@@ -548,18 +612,32 @@ export function AdminPanel() {
     return '$ ' + num.toLocaleString('es-UY');
   };
 
-  // Kiosko Belvedere Promotions management with Popup Modal
-  const openNewPromoModal = () => {
+  // Promotions management with Popup Modal (Dynamic Store Name & Quick Templates)
+  const openNewPromoModal = (template = null) => {
     setEditingPromoIndex(null);
-    setPromoDraft({
-      tag: 'SUPER PROMO',
-      titulo: '',
-      subtitulo: 'Aprovechá hoy en Kiosko Belvedere',
-      precio: '$ 100',
-      nota: 'Hasta agotar stock | Kiosko Belvedere',
-      tema: 'orange',
-      modelo: 'inclinado'
-    });
+    if (template && template.id) {
+      setPromoDraft({
+        tag: template.tag,
+        titulo: template.titulo,
+        subtitulo: template.subtitulo,
+        precio: template.precio,
+        precioAnterior: template.precioAnterior || '',
+        nota: `Hasta agotar stock | ${storeName}`,
+        tema: template.tema,
+        modelo: template.modelo
+      });
+    } else {
+      setPromoDraft({
+        tag: 'SUPER PROMO',
+        titulo: '',
+        subtitulo: `Aprovechá hoy en ${storeName}`,
+        precio: '$ 250',
+        precioAnterior: '',
+        nota: `Hasta agotar stock | ${storeName}`,
+        tema: 'orange',
+        modelo: 'inclinado'
+      });
+    }
     setPromoModalOpen(true);
   };
 
@@ -569,9 +647,10 @@ export function AdminPanel() {
     setPromoDraft({
       tag: existing.tag || 'SUPER PROMO',
       titulo: existing.titulo || '',
-      subtitulo: existing.subtitulo || 'Aprovechá hoy en Kiosko Belvedere',
+      subtitulo: existing.subtitulo || `Aprovechá hoy en ${storeName}`,
       precio: existing.precio || '$ 100',
-      nota: existing.nota || 'Hasta agotar stock | Kiosko Belvedere',
+      precioAnterior: existing.precioAnterior || '',
+      nota: existing.nota || `Hasta agotar stock | ${storeName}`,
       tema: existing.tema || 'orange',
       modelo: existing.modelo || 'clasico'
     });
@@ -624,11 +703,49 @@ export function AdminPanel() {
   };
 
   const copyTvLink = () => {
-    const url = window.location.origin + '/tv';
+    const url = window.location.origin + tvPath;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
+
+  if (storeNotFound) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 text-center text-white">
+        <h2 className="text-2xl font-black text-yellow-400 uppercase mb-2">Comercio No Encontrado</h2>
+        <p className="text-sm text-gray-400 max-w-md">
+          El identificador <code className="text-yellow-300 font-mono">{storeSlug}</code> no está activo.
+        </p>
+      </div>
+    );
+  }
+
+  if (data?.planStatus === 'suspended' || data?.suspended) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6 text-center text-white">
+        <div className="w-full max-w-md bg-gray-900 border-2 border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-red-500/20 border border-red-500/40 flex items-center justify-center">
+            <Lock className="w-8 h-8 text-red-400" />
+          </div>
+          <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-300 text-[11px] font-black uppercase tracking-widest">
+            Cuenta Suspendida
+          </span>
+          <h2 className="text-2xl font-black text-white uppercase">{storeName}</h2>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            Tu suscripción se encuentra temporalmente suspendida y la pantalla de TV fue deshabilitada.
+            Contactá al administrador para reactivar tu servicio sin perder tus ofertas guardadas.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-2 w-full py-3 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-black uppercase tracking-wider text-gray-200 transition"
+          >
+            Verificar estado nuevamente
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !data) {
     return (
@@ -648,7 +765,7 @@ export function AdminPanel() {
             <Lock className="w-8 h-8" />
           </div>
           <h1 className="text-xl font-black text-white tracking-wider uppercase mb-1">
-            KIOSKO BELVEDERE
+            {storeName}
           </h1>
           <p className="text-xs text-gray-400 mb-6">Panel de Control Protegido</p>
 
@@ -699,7 +816,7 @@ export function AdminPanel() {
             PANEL DE CONTROL
           </h1>
           <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">Kiosko Belvedere</span>
+            <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">{storeName}</span>
             <span 
               className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 border transition flex-shrink-0 ${
                 localDbStatus === 'synced'
@@ -742,7 +859,7 @@ export function AdminPanel() {
 
           {/* Botón Ver TV */}
           <a
-            href="/tv"
+            href={tvPath}
             target="_blank"
             rel="noopener noreferrer"
             className="h-8 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-95 text-white rounded-lg text-xs font-black transition shadow-md border border-blue-400/40 flex items-center justify-center gap-1.5"
@@ -754,8 +871,8 @@ export function AdminPanel() {
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-xl w-full mx-auto p-4 flex flex-col gap-5">
+      {/* Main Container (Full Responsive: compacto en móvil, expandido en tablet/desktop) */}
+      <main className="flex-1 max-w-xl lg:max-w-5xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-5">
         
         {/* CONTROL REMOTO DE TV (Desde el Celular) */}
         <section className="bg-gradient-to-r from-emerald-950 via-slate-900 to-indigo-950 border-2 border-emerald-500/50 rounded-2xl p-4 shadow-2xl flex flex-col gap-3">
@@ -793,6 +910,32 @@ export function AdminPanel() {
               )}
             </div>
           </div>
+
+          {/* Indicador de Sincronización por Hotspot (Locales sin Wi-Fi fijo) */}
+          {tvSyncInfo && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs font-bold border flex items-center justify-between gap-2 ${
+                tvSyncInfo.connectedTvs > 0 && tvSyncInfo.tvIsUpToDate
+                  ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-200'
+                  : tvSyncInfo.tvIsUpToDate
+                  ? 'bg-slate-900/90 border-cyan-500/30 text-cyan-200'
+                  : 'bg-amber-950/80 border-amber-500/50 text-amber-200'
+              }`}
+            >
+              <span>
+                {tvSyncInfo.connectedTvs > 0 && tvSyncInfo.tvIsUpToDate
+                  ? '🟢 TV conectado por Hotspot y sincronizado (ya podés apagar Compartir Internet)'
+                  : tvSyncInfo.tvIsUpToDate
+                  ? '📶 TV autónomo al día (girando sin Wi-Fi con los últimos datos)'
+                  : '🟡 Cambios pendientes para el TV: encendé Compartir Internet unos segundos para actualizarlo'}
+              </span>
+              {tvSyncInfo.lastTvSyncAt && (
+                <span className="text-[10px] font-mono opacity-80 whitespace-nowrap">
+                  Sync TV: {new Date(tvSyncInfo.lastTvSyncAt).toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Botones de acción directa para avanzar / retroceder */}
           <div className="grid grid-cols-3 gap-2">
@@ -845,67 +988,105 @@ export function AdminPanel() {
             ) : (
               <p className="text-[11px] font-medium text-emerald-300/90 flex items-center justify-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-                El televisor está rotando automáticamente cada pantalla cada 60 segundos.
+                El televisor está rotando automáticamente cada pantalla cada {data?.rotationSeconds || (isComercio ? 20 : 60)} segundos.
               </p>
             )}
           </div>
 
-          {/* Accesos rápidos a sorteos específicos */}
+          {/* Accesos rápidos a pantallas en vivo (separado según Kiosko vs Comercio) */}
           <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5">
             <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-              Mostrar sorteo específico ahora:
+              {isComercio ? 'Mostrar anuncio específico en el TV ahora:' : 'Mostrar sorteo o promoción ahora:'}
             </span>
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 0)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Quiniela Vesp
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 1)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Tómbola Vesp
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 2)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Quiniela Noct
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 3)}
-                className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
-              >
-                Tómbola Noct
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 4)}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-xs font-black text-white rounded-lg whitespace-nowrap border border-blue-400 shadow-md"
-              >
-                🪙 Sorteo 5 Oro
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 5)}
-                className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 active:bg-indigo-800 text-xs font-black text-yellow-300 rounded-lg whitespace-nowrap border border-indigo-400 shadow-md"
-              >
-                💰 Pozos 5 Oro
-              </button>
-              <button
-                type="button"
-                onClick={() => sendTvControl('goto', 6)}
-                className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
-              >
-                ★ Ofertas Kiosko
-              </button>
-            </div>
+            {isComercio ? (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                {(data.promociones || [])
+                  .filter((p) => p && p.active !== false)
+                  .map((p, i) => (
+                    <button
+                      key={p.id || i}
+                      type="button"
+                      onClick={() => sendTvControl('goto', i, p.id)}
+                      className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500 active:text-black text-xs font-bold text-amber-300 rounded-lg whitespace-nowrap border border-amber-500/40 shadow-sm transition"
+                    >
+                      #{i + 1} {(p.titulo || 'Anuncio').slice(0, 22)}
+                    </button>
+                  ))}
+                {data.mediosPago?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => sendTvControl('goto', null, 'mediosPago')}
+                    className="px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 active:bg-sky-500 active:text-black text-xs font-black text-sky-300 rounded-lg whitespace-nowrap border border-sky-400/50 shadow-sm transition"
+                  >
+                    💳 Medios de Pago
+                  </button>
+                )}
+                {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && !data.mediosPago?.enabled && (
+                  <span className="text-xs text-gray-500 italic">Creá una oferta abajo para saltar directo desde acá.</span>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 0, 'quinielaVespertina')}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Quiniela Vesp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 1, 'tombolaVespertina')}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Tómbola Vesp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 2, 'quinielaNocturna')}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-emerald-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Quiniela Noct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 3, 'tombolaNocturna')}
+                  className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 active:bg-red-600 text-xs font-bold text-gray-200 rounded-lg whitespace-nowrap border border-gray-700 shadow-sm"
+                >
+                  Tómbola Noct
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 4, 'cincoDeOroSorteo')}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-xs font-black text-white rounded-lg whitespace-nowrap border border-blue-400 shadow-md"
+                >
+                  🪙 Sorteo 5 Oro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 5, 'cincoDeOro-')}
+                  className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-600 active:bg-indigo-800 text-xs font-black text-yellow-300 rounded-lg whitespace-nowrap border border-indigo-400 shadow-md"
+                >
+                  💰 Pozos 5 Oro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendTvControl('goto', 6, 'promo-')}
+                  className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
+                >
+                  ★ Ofertas
+                </button>
+                {data.mediosPago?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => sendTvControl('goto', null, 'mediosPago')}
+                    className="px-3 py-1.5 bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-xs font-black text-black rounded-lg whitespace-nowrap shadow-md"
+                  >
+                    💳 Medios de Pago
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Fila de Acciones Remotas del TV: Recargar y Lanzar Kiosk */}
@@ -939,7 +1120,8 @@ export function AdminPanel() {
           </div>
         </section>
 
-        {/* SINCRONIZACIÓN DE RESULTADOS OFICIALES */}
+        {/* SINCRONIZACIÓN DE RESULTADOS OFICIALES (Exclusivo Modo Kiosko) */}
+        {!isComercio && (
         <section className="bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 border border-blue-600/40 rounded-2xl p-4 shadow-xl flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div>
@@ -1004,18 +1186,27 @@ export function AdminPanel() {
             </div>
           )}
         </section>
+        )}
 
-        {/* Section Navigation Tabs */}
+        {/* Section Navigation Tabs (Filtra juegos automáticamente cuando es Comercio General) */}
         <nav className="flex overflow-x-auto gap-2 py-1 no-scrollbar select-none">
-          {[
-            { id: 'quinielaVesp', label: 'Quiniela Vesp.', color: 'border-emerald-500 text-emerald-400' },
-            { id: 'tombolaVesp', label: 'Tómbola Vesp.', color: 'border-red-500 text-red-400' },
-            { id: 'quinielaNoct', label: 'Quiniela Noct.', color: 'border-emerald-500 text-emerald-400' },
-            { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
-            { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
-            { id: 'kiosko', label: '🛍️ Kiosko Belvedere', color: 'border-amber-500 text-amber-400' },
-            { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
-          ].map((tab) => (
+          {(isComercio
+            ? [
+                { id: 'kiosko', label: `📢 Publicidad • ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'pagos', label: '💳 Medios de Pago', color: 'border-sky-500 text-sky-400' },
+                { id: 'config', label: '⚙️ Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
+              ]
+            : [
+                { id: 'quinielaVesp', label: 'Quiniela Vesp.', color: 'border-emerald-500 text-emerald-400' },
+                { id: 'tombolaVesp', label: 'Tómbola Vesp.', color: 'border-red-500 text-red-400' },
+                { id: 'quinielaNoct', label: 'Quiniela Noct.', color: 'border-emerald-500 text-emerald-400' },
+                { id: 'tombolaNoct', label: 'Tómbola Noct.', color: 'border-red-500 text-red-400' },
+                { id: 'cincoDeOro', label: '5 de Oro', color: 'border-blue-500 text-blue-400' },
+                { id: 'kiosko', label: `🛍️ ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'pagos', label: '💳 Medios de Pago', color: 'border-sky-500 text-sky-400' },
+                { id: 'config', label: 'Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
+              ]
+          ).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -1636,71 +1827,92 @@ export function AdminPanel() {
           </div>
         )}
 
-        {/* TAB 6: OFERTAS KIOSKO BELVEDERE */}
+        {/* TAB 6: PUBLICIDAD Y OFERTAS DEL COMERCIO (Con Vista Previa 16:9 en Vivo y Motivos Estacionales) */}
         {activeTab === 'kiosko' && (
-          <div className="bg-gray-900 border border-amber-900/40 rounded-2xl p-4 flex flex-col gap-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div className="bg-gray-900 border border-amber-900/40 rounded-2xl p-4 sm:p-5 flex flex-col gap-5 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3.5">
               <div>
-                <h2 className="text-base font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
                   <ShoppingBag className="w-5 h-5 text-amber-400" />
-                  Kiosko Belvedere
+                  {storeName}
                 </h2>
-                <p className="text-xs text-gray-400">Pantallas de ofertas y promociones para el TV</p>
+                <p className="text-xs text-gray-400">
+                  Estudio de cartelería digital con vista previa real 16:9 para el televisor
+                </p>
               </div>
 
               <button
                 type="button"
-                onClick={openNewPromoModal}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black font-black text-xs rounded-xl transition shadow-lg"
+                onClick={() => openNewPromoModal()}
+                className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl transition shadow-lg"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                Nueva Oferta
+                Nuevo Anuncio
               </button>
+            </div>
+
+            {/* Barra de Motivos Rápidos (1-Clic: Navidad, Liquidación, Halloween, Black Promo, Menú) */}
+            <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
+              <span className="text-[11px] font-black text-yellow-300 uppercase tracking-wider flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
+                Crear rápido con motivo especial (1 clic):
+              </span>
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => openNewPromoModal(tpl)}
+                    className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 active:scale-95 text-xs font-bold text-white rounded-xl border border-gray-700 hover:border-amber-400/60 whitespace-nowrap transition shadow-sm"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {(!data.promociones || data.promociones.length === 0) ? (
               <div className="p-8 text-center bg-gray-950/60 rounded-xl border border-dashed border-gray-800 flex flex-col items-center gap-3">
                 <Flame className="w-10 h-10 text-amber-500 mx-auto opacity-60" />
                 <div>
-                  <p className="text-sm font-bold text-gray-300">No hay ofertas de Kiosko creadas</p>
-                  <p className="text-xs text-gray-500 mt-1">Presiona el botón para abrir el asistente y crear una oferta.</p>
+                  <p className="text-sm font-bold text-gray-300">Todavía no hay anuncios creados</p>
+                  <p className="text-xs text-gray-500 mt-1">Elegí una plantilla arriba o presioná "Nuevo Anuncio" para diseñarlo con vista previa.</p>
                 </div>
                 <button
                   type="button"
-                  onClick={openNewPromoModal}
+                  onClick={() => openNewPromoModal()}
                   className="mt-1 flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 text-black font-black text-xs rounded-xl shadow"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
-                  Crear Primera Oferta
+                  Crear Primer Anuncio
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {data.promociones.map((promo, idx) => (
-                  <div key={promo.id || idx} className="bg-gray-950/80 border border-gray-800 rounded-2xl p-4 flex flex-col gap-3 shadow-md">
+                  <div key={promo.id || idx} className="bg-gray-950/80 border border-gray-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-md">
                     {/* Header of each promo item */}
-                    <div className="flex items-center justify-between border-b border-gray-800/80 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold text-xs flex items-center justify-center">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-800/80 pb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold text-xs flex items-center justify-center flex-shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="text-xs font-black uppercase text-gray-200">
-                          {promo.titulo || 'Oferta'}
+                        <span className="text-xs font-black uppercase text-gray-200 truncate">
+                          {promo.titulo || 'Anuncio'}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {/* Edit in modal button */}
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() => openEditPromoModal(idx)}
-                          className="px-2.5 py-1 bg-gray-800 hover:bg-gray-750 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] font-bold transition"
+                          className="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-amber-400 border border-amber-500/30 rounded-lg text-[11px] font-bold transition"
                         >
-                          ✏️ Editar
+                          ✏️ Diseñar
                         </button>
 
-                        {/* Active toggle with immediate auto-save */}
                         <button
+                          type="button"
                           onClick={async () => {
                             const newActive = promo.active === false ? true : false;
                             const list = [...(data.promociones || [])];
@@ -1718,8 +1930,8 @@ export function AdminPanel() {
                           {promo.active !== false ? 'Activa' : 'Pausada'}
                         </button>
 
-                        {/* Delete button */}
                         <button
+                          type="button"
                           onClick={() => removePromoSlide(idx)}
                           className="p-1.5 bg-red-950/50 hover:bg-red-900/70 text-red-400 rounded-lg transition"
                           title="Eliminar oferta"
@@ -1729,107 +1941,80 @@ export function AdminPanel() {
                       </div>
                     </div>
 
-                    {/* Inputs */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Etiqueta (Badge)
-                        </label>
-                        <input
-                          type="text"
-                          value={promo.tag || ''}
-                          onChange={(e) => updatePromoSlide(idx, 'tag', e.target.value)}
-                          placeholder="SUPER PROMO, OFERTA, COMBO"
-                          className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                        />
-                      </div>
+                    {/* VISTA PREVIA REAL 16:9 DEL TELEVISOR */}
+                    <div
+                      onClick={() => openEditPromoModal(idx)}
+                      className="cursor-pointer group relative"
+                      title="Tocá para abrir el editor completo con vista previa"
+                    >
+                      <PromoLivePreview
+                        promo={promo}
+                        storeName={storeName}
+                        storeType={storeType}
+                        className={promo.active === false ? 'opacity-50 grayscale' : ''}
+                      />
+                      <span className="opacity-0 group-hover:opacity-100 transition absolute bottom-2 right-2 bg-black/80 text-yellow-300 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-yellow-400/40">
+                         Tocá para editar diseño
+                      </span>
+                    </div>
 
+                    {/* Controles rápidos en tarjeta */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Diseño / Modelo
+                          Variante de Diseño
                         </label>
                         <select
                           value={promo.modelo || 'inclinado'}
                           onChange={(e) => updatePromoSlide(idx, 'modelo', e.target.value)}
                           className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         >
-                          <option value="inclinado">⚡ Inclinado / \</option>
-                          <option value="clasico">🏷️ Clásico Recto</option>
-                          <option value="dividido">📦 2 Columnas</option>
+                          {PROMO_MODELS.map((m) => (
+                            <option key={m.id} value={m.id}>{m.title}</option>
+                          ))}
                         </select>
                       </div>
 
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Tema Visual
+                          Motivo / Tema Visual
                         </label>
                         <select
                           value={promo.tema || 'orange'}
                           onChange={(e) => updatePromoSlide(idx, 'tema', e.target.value)}
                           className="w-full bg-gray-900 text-white text-xs font-bold py-1.5 px-2 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         >
-                          <option value="orange">🔥 Naranja Fuego</option>
-                          <option value="yellow">⭐ Amarillo Impacto</option>
-                          <option value="purple">⚡ Violeta Neón</option>
-                          <option value="red">💥 Rojo Explosivo</option>
-                          <option value="blue">❄️ Azul Real</option>
-                          <option value="emerald">🌿 Verde Fresco</option>
+                          {PROMO_THEMES.map((t) => (
+                            <option key={t.id} value={t.id}>{t.label} — {t.fullName}</option>
+                          ))}
                         </select>
                       </div>
                     </div>
 
-                    <div>
-                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                        Título del Producto (Grande)
-                      </label>
-                      <input
-                        type="text"
-                        value={promo.titulo || ''}
-                        onChange={(e) => updatePromoSlide(idx, 'titulo', e.target.value)}
-                        placeholder="Ej: Coca Cola 600ml + Alfajor Marley"
-                        className="w-full bg-gray-900 text-white font-extrabold text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                      />
-                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-2">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                          Título Principal
+                        </label>
+                        <input
+                          type="text"
+                          value={promo.titulo || ''}
+                          onChange={(e) => updatePromoSlide(idx, 'titulo', e.target.value)}
+                          className="w-full bg-gray-900 text-white font-extrabold text-xs sm:text-sm py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
+                        />
+                      </div>
 
-                    <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Precio o Combo
+                          Precio
                         </label>
                         <input
                           type="text"
                           value={promo.precio || ''}
                           onChange={(e) => updatePromoSlide(idx, 'precio', e.target.value)}
-                          placeholder="Ej: $ 140 o 2 x $ 200"
-                          className="w-full bg-gray-900 text-yellow-300 font-mono font-black text-base py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
+                          className="w-full bg-gray-900 text-yellow-300 font-mono font-black text-sm py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
                         />
                       </div>
-
-                      <div>
-                        <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                          Detalle / Subtítulo
-                        </label>
-                        <input
-                          type="text"
-                          value={promo.subtitulo || ''}
-                          onChange={(e) => updatePromoSlide(idx, 'subtitulo', e.target.value)}
-                          placeholder="Ej: ¡Ideal para la tarde!"
-                          className="w-full bg-gray-900 text-white text-xs py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
-                        Pie de oferta (Condiciones)
-                      </label>
-                      <input
-                        type="text"
-                        value={promo.nota || ''}
-                        onChange={(e) => updatePromoSlide(idx, 'nota', e.target.value)}
-                        placeholder="Ej: Hasta agotar stock | Kiosko Belvedere"
-                        className="w-full bg-gray-900 text-gray-300 text-xs py-1.5 px-2.5 rounded-lg border border-gray-700 focus:border-amber-400 outline-none"
-                      />
                     </div>
                   </div>
                 ))}
@@ -1837,6 +2022,219 @@ export function AdminPanel() {
             )}
           </div>
         )}
+
+        {/* TAB MEDIOS DE PAGO PERSONALIZABLE (Mercado Pago, Débito, OCA, Visa, Mastercard, BROU, etc.) */}
+        {activeTab === 'pagos' && (() => {
+          const mediosCfg = {
+            ...DEFAULT_MEDIOS_PAGO,
+            ...(data.mediosPago || {}),
+            metodos: {
+              ...DEFAULT_MEDIOS_PAGO.metodos,
+              ...(data.mediosPago?.metodos || {})
+            }
+          };
+
+          const updateMedios = (patch, { autoEnable = true } = {}) => {
+            const next = {
+              ...mediosCfg,
+              ...(autoEnable && patch.enabled === undefined ? { enabled: true } : {}),
+              ...patch,
+              metodos: {
+                ...mediosCfg.metodos,
+                ...(patch.metodos || {})
+              }
+            };
+            const updatedData = { ...data, mediosPago: next };
+            setData(updatedData);
+            return updatedData;
+          };
+
+          return (
+            <div className="bg-gray-900 border border-sky-800/50 rounded-2xl p-4 sm:p-5 flex flex-col gap-5 shadow-xl">
+              {/* Header + Interruptor Principal + Botón Mostrar Ahora */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-3.5">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-sky-400 uppercase tracking-wide flex items-center gap-2">
+                    <CreditCard className="w-5 h-5 text-sky-400" />
+                    Pantalla de Medios de Pago
+                  </h2>
+                  <p className="text-xs text-gray-400">
+                    Mostrá en el TV las tarjetas, débito y Mercado Pago que acepta {storeName}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const updated = updateMedios({ enabled: !mediosCfg.enabled }, { autoEnable: false });
+                      await handleSave(updated);
+                    }}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg border flex items-center gap-2 ${
+                      mediosCfg.enabled
+                        ? 'bg-emerald-500 text-black border-emerald-300'
+                        : 'bg-gray-800 text-gray-300 border-gray-700 hover:bg-gray-700'
+                    }`}
+                  >
+                    <span>{mediosCfg.enabled ? '🟢 Activa en Rotación' : '⚪ Inactiva (Activar)'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const updated = updateMedios({ enabled: true }, { autoEnable: true });
+                      await handleSave(updated);
+                      setTimeout(() => sendTvControl('goto', null, 'mediosPago'), 180);
+                    }}
+                    className="px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition flex items-center gap-1.5"
+                  >
+                    <Tv className="w-4 h-4" />
+                    <span>Guardar y Ver Ahora en TV</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Vista Previa 16:9 en Vivo */}
+                <div className="lg:col-span-6 lg:order-2 lg:sticky lg:top-20 flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-black text-sky-300 uppercase tracking-wider">
+                      Vista Previa en Vivo del TV (16:9)
+                    </span>
+                    <span className="text-[10px] font-mono text-gray-400">Logos Vectoriales HD</span>
+                  </div>
+                  <PaymentLivePreview mediosPago={mediosCfg} storeName={storeName} />
+                </div>
+
+                {/* Controles de Personalización */}
+                <div className="lg:col-span-6 lg:order-1 flex flex-col gap-4">
+                  {/* Destacar Banner Mercado Pago */}
+                  <div
+                    onClick={() => updateMedios({ destacarMercadoPago: !mediosCfg.destacarMercadoPago })}
+                    className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-center justify-between gap-3 ${
+                      mediosCfg.destacarMercadoPago
+                        ? 'bg-sky-950/60 border-sky-400 shadow-md'
+                        : 'bg-gray-950/60 border-gray-800 opacity-75'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-xs sm:text-sm font-black text-white block">
+                        💙 Destacar Banner Gigante de Mercado Pago (QR & Sin Contacto)
+                      </span>
+                      <span className="text-[11px] text-gray-300">
+                        Ideal para incentivar pagos rápidos escaneando QR en mostrador
+                      </span>
+                    </div>
+                    <div className={`w-10 h-6 rounded-full p-0.5 transition flex-shrink-0 ${mediosCfg.destacarMercadoPago ? 'bg-sky-400' : 'bg-gray-700'}`}>
+                      <div className={`w-5 h-5 rounded-full bg-white transition transform ${mediosCfg.destacarMercadoPago ? 'translate-x-4' : 'translate-x-0'}`} />
+                    </div>
+                  </div>
+
+                  {/* Selección de Logos / Empresas Aceptadas */}
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-black text-yellow-400 uppercase tracking-wider">
+                      Seleccioná los Medios y Tarjetas que Aceptás:
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {PAYMENT_METHODS_CATALOG.map((item) => {
+                        const checked = Boolean(mediosCfg.metodos[item.id]);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() =>
+                              updateMedios({
+                                metodos: { [item.id]: !checked }
+                              })
+                            }
+                            className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2 ${
+                              checked
+                                ? 'bg-sky-950/50 border-sky-400 text-white shadow'
+                                : 'bg-gray-950/50 border-gray-800 text-gray-400 hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-extrabold block truncate">{item.label}</span>
+                              <span className="text-[10px] text-sky-300/80 block">{item.badge}</span>
+                            </div>
+                            <div
+                              className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 ${
+                                checked ? 'bg-sky-400 text-black' : 'bg-gray-800'
+                              }`}
+                            >
+                              {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Tema de Color */}
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                      Estilo Visual del Fondo
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {PAYMENT_THEMES.map((th) => {
+                        const isSel = mediosCfg.tema === th.id;
+                        return (
+                          <button
+                            key={th.id}
+                            type="button"
+                            onClick={() => updateMedios({ tema: th.id })}
+                            className={`py-2 px-3 rounded-xl border-2 text-xs font-black text-white bg-gradient-to-r ${th.gradient} ${
+                              isSel ? 'border-yellow-400 scale-[1.02] shadow-lg' : 'border-white/20 opacity-75'
+                            }`}
+                          >
+                            {th.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Textos Personalizables */}
+                  <div className="flex flex-col gap-2.5 bg-gray-950/60 p-3.5 rounded-xl border border-gray-800">
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Título Principal
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.titulo}
+                        onChange={(e) => updateMedios({ titulo: e.target.value })}
+                        className="w-full bg-gray-900 text-white font-bold text-xs sm:text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Subtítulo
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.subtitulo}
+                        onChange={(e) => updateMedios({ subtitulo: e.target.value })}
+                        className="w-full bg-gray-900 text-gray-200 text-xs py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">
+                        Nota al Pie
+                      </label>
+                      <input
+                        type="text"
+                        value={mediosCfg.notaPie}
+                        onChange={(e) => updateMedios({ notaPie: e.target.value })}
+                        className="w-full bg-gray-900 text-yellow-300 text-xs py-2 px-3 rounded-lg border border-gray-700 focus:border-sky-400 outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* TAB 7: CONFIGURACIÓN / PANTALLAS ACTIVAS */}
         {activeTab === 'config' && (
@@ -1846,7 +2244,22 @@ export function AdminPanel() {
                 <Settings className="w-5 h-5" />
                 Configuración del TV
               </h2>
-              <p className="text-xs text-gray-400">Control de rotación y pantallas activas</p>
+              <p className="text-xs text-gray-400">Control de marca, rotación y pantallas activas</p>
+            </div>
+
+            {/* Nombre Visible del Comercio en el TV */}
+            <div className="flex flex-col gap-2 bg-gray-950/60 p-3.5 rounded-xl border border-gray-800">
+              <label className="text-sm font-bold text-white block">Nombre del Comercio en Pantalla</label>
+              <input
+                type="text"
+                value={data.nombreComercio ?? storeName}
+                onChange={(e) => setData({ ...data, nombreComercio: e.target.value })}
+                placeholder="Ej: Kiosko Belvedere"
+                className="w-full bg-gray-900 text-yellow-300 font-bold text-sm py-2 px-3 rounded-lg border border-gray-700 focus:border-yellow-400 outline-none"
+              />
+              <span className="text-[11px] text-gray-400">
+                Aparece en los carteles de ofertas y en el pie informativo de todos los sorteos.
+              </span>
             </div>
 
             {/* Rotation Duration */}
@@ -1900,7 +2313,8 @@ export function AdminPanel() {
               </div>
             </div>
 
-            {/* Toggle individual screens */}
+            {/* Toggle individual screens (Solo visible en modo Kiosko) */}
+            {!isComercio && (
             <div className="flex flex-col gap-2.5">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
                 Pantallas de Lotería en el ciclo del TV
@@ -1944,6 +2358,7 @@ export function AdminPanel() {
                 );
               })}
             </div>
+            )}
 
             {/* SECCIÓN BASE DE DATOS LOCAL Y RESPALDOS */}
             <div className="flex flex-col gap-3 bg-gradient-to-br from-gray-950 via-slate-900 to-indigo-950/40 p-4 rounded-xl border border-indigo-500/30 mt-2 shadow-lg">
@@ -1976,7 +2391,7 @@ export function AdminPanel() {
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => exportBackupJson(data)}
+                  onClick={() => exportBackupJson(data, storeSlug)}
                   className="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-gray-800 hover:bg-gray-700 active:bg-indigo-600 text-xs font-bold text-gray-200 rounded-xl border border-gray-700 shadow-sm transition"
                   title="Descargar archivo JSON con toda tu configuración"
                 >
@@ -2047,7 +2462,7 @@ export function AdminPanel() {
                     onChange={(e) => {
                       const val = e.target.value.trim();
                       setTvBoxIp(val);
-                      localStorage.setItem('kb_tvbox_ip', val);
+                      localStorage.setItem(tvBoxIpKey, val);
                     }}
                     placeholder="Ej: 192.168.1.50"
                     className="w-full bg-transparent text-white font-mono text-xs focus:outline-none placeholder-gray-600"
@@ -2074,7 +2489,7 @@ export function AdminPanel() {
 
       {/* Floating Save Button Bar at Bottom */}
       <footer className="fixed bottom-0 left-0 right-0 z-40 bg-gray-950/90 backdrop-blur-lg border-t border-gray-800 p-3 sm:p-4">
-        <div className="max-w-xl mx-auto flex items-center gap-3">
+        <div className="max-w-xl lg:max-w-5xl mx-auto flex items-center gap-3">
           <button
             type="button"
             onClick={() => handleSave()}
@@ -2155,7 +2570,7 @@ export function AdminPanel() {
               Cambiar PIN de Acceso
             </h3>
             <p className="text-xs text-gray-400">
-              Ingresá el nuevo PIN de 4 dígitos numéricos para proteger el panel de Kiosko Belvedere.
+              Ingresá el nuevo PIN de 4 dígitos numéricos para proteger el panel de {storeName}.
             </p>
 
             <form onSubmit={handleChangePin} className="flex flex-col gap-4">
@@ -2200,22 +2615,21 @@ export function AdminPanel() {
         </div>
       )}
 
-      {/* Modal for Creating / Editing Kiosko Belvedere Promotions */}
+      {/* Modal Estudio de Diseño con Vista Previa 16:9 en Tiempo Real (Full Responsive) */}
       {promoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-gray-900 border-2 border-amber-500/70 rounded-3xl w-full max-w-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl my-auto">
-            
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-gray-900 border-2 border-amber-500/70 rounded-3xl w-full max-w-xl lg:max-w-5xl p-4 sm:p-6 flex flex-col gap-4 shadow-2xl my-auto">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-gray-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-500 text-black flex items-center justify-center shadow">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-500 text-black flex items-center justify-center shadow flex-shrink-0">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white uppercase tracking-wider">
-                    {editingPromoIndex !== null ? 'Editar Oferta' : 'Nueva Oferta para el TV'}
+                  <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wider">
+                    {editingPromoIndex !== null ? 'Editar Cartel Publicitario' : 'Nuevo Cartel para el TV'}
                   </h3>
-                  <p className="text-xs text-amber-400 font-medium">Kiosko Belvedere • Pantalla Gigante</p>
+                  <p className="text-xs text-amber-400 font-medium">{storeName} • Vista Previa en Tiempo Real</p>
                 </div>
               </div>
 
@@ -2228,205 +2642,267 @@ export function AdminPanel() {
               </button>
             </div>
 
-            <form onSubmit={handleSavePromoDraft} className="flex flex-col gap-3.5">
-              
-              {/* Etiqueta / Badge */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-amber-400" />
-                  Etiqueta Destacada
-                </label>
-                <input
-                  type="text"
-                  value={promoDraft.tag}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, tag: e.target.value })}
-                  placeholder="SUPER PROMO, OFERTA, COMBO..."
-                  className="w-full bg-gray-950 text-white text-xs font-bold py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+            <form onSubmit={handleSavePromoDraft} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* COLUMNA VISTA PREVIA EN VIVO (Arriba fija en móvil, a la derecha sticky en desktop) */}
+              <div className="lg:col-span-6 lg:order-2 lg:sticky lg:top-2 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    Así se verá exactamente en el TV (16:9)
+                  </span>
+                  <span className="text-[10px] font-mono text-gray-400">HD 1280×720</span>
+                </div>
+
+                <PromoLivePreview
+                  promo={promoDraft}
+                  storeName={storeName}
+                  storeType={storeType}
                 />
-                {/* Sugerencias rápidas de tags */}
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {['SUPER PROMO', 'OFERTA DE HOY', 'COMBO', 'CIGARRILLOS', 'BEBIDAS', 'GOLOSINAS'].map((sug) => (
-                    <button
-                      key={sug}
-                      type="button"
-                      onClick={() => setPromoDraft({ ...promoDraft, tag: sug })}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition"
-                    >
-                      +{sug}
-                    </button>
-                  ))}
+
+                {/* Plantillas rápidas de 1 clic */}
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase">
+                    Cargar plantilla de campaña:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() =>
+                          setPromoDraft({
+                            ...promoDraft,
+                            tag: tpl.tag,
+                            titulo: promoDraft.titulo || tpl.titulo,
+                            subtitulo: tpl.subtitulo,
+                            precio: promoDraft.precio || tpl.precio,
+                            precioAnterior: tpl.precioAnterior || promoDraft.precioAnterior || '',
+                            tema: tpl.tema,
+                            modelo: tpl.modelo
+                          })
+                        }
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 transition"
+                      >
+                        {tpl.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Título del Producto */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                  Título del Producto o Combo (Texto Grande) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={promoDraft.titulo}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, titulo: e.target.value })}
-                  placeholder="Ej: Coronado 10 $120 !! o Coca 600ml + Alfajor"
-                  className="w-full bg-gray-950 text-white font-extrabold text-sm sm:text-base py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
-                />
-              </div>
-
-              {/* Precio y Subtítulo en 2 columnas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* COLUMNA CONTROLES DE DISEÑO Y TEXTO */}
+              <div className="lg:col-span-6 lg:order-1 flex flex-col gap-3.5">
+                {/* 1. Motivos Estacionales (Navidad, Liquidación, Halloween, Black Promo, Especial) */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                    Precio o Combo ($)
+                  <label className="text-xs font-black text-amber-400 uppercase tracking-wider">
+                    🎉 Motivos Especiales & Temporada
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PROMO_THEMES.filter((t) => t.category === 'seasonal').map((item) => {
+                      const isSel = promoDraft.tema === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
+                          className={`relative py-2 px-2.5 rounded-xl border-2 transition text-left shadow ${item.previewBg} ${
+                            isSel
+                              ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-[1.02]'
+                              : 'border-white/20 opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          {isSel && (
+                            <div className="absolute top-1 right-1 bg-yellow-400 text-black rounded-full p-0.5">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </div>
+                          )}
+                          <span className="text-xs font-black text-white block drop-shadow">{item.label}</span>
+                          <span className="text-[10px] text-white/85 block truncate">{item.fullName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 2. Colores Clásicos */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-bold text-gray-300 uppercase tracking-wider">
+                    🎨 Colores Clásicos
+                  </label>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {PROMO_THEMES.filter((t) => t.category === 'classic').map((item) => {
+                      const isSel = promoDraft.tema === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
+                          className={`relative py-2 px-1 rounded-xl border-2 transition text-center shadow ${item.previewBg} ${
+                            isSel
+                              ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-105'
+                              : 'border-white/20 opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          <span className="text-[11px] font-black text-white drop-shadow">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Variante de Diseño (6 Layouts) */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                    📐 Variante de Diseño ({PROMO_MODELS.length} Estilos)
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PROMO_MODELS.map((m) => {
+                      const isSel = (promoDraft.modelo || 'inclinado') === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, modelo: m.id })}
+                          className={`p-2 rounded-xl border-2 transition text-left flex flex-col justify-between ${
+                            isSel
+                              ? 'bg-amber-500/20 border-yellow-400 text-white shadow'
+                              : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
+                          }`}
+                        >
+                          <span className="text-xs font-black block text-white">{m.title}</span>
+                          <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Etiqueta / Badge */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-amber-400" />
+                    Etiqueta Superior
                   </label>
                   <input
                     type="text"
-                    value={promoDraft.precio}
-                    onChange={(e) => setPromoDraft({ ...promoDraft, precio: e.target.value })}
-                    placeholder="Ej: $ 120 o 2 x $ 200"
-                    className="w-full bg-gray-950 text-yellow-300 font-mono font-black text-lg py-2 px-3 rounded-xl border border-gray-700 focus:border-emerald-400 outline-none"
+                    value={promoDraft.tag}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, tag: e.target.value })}
+                    placeholder="SUPER PROMO, LIQUIDACIÓN, ESPECIAL NAVIDAD..."
+                    className="w-full bg-gray-950 text-white text-xs font-bold py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {(isComercio
+                      ? ['OFERTA DE HOY', 'LIQUIDACIÓN', '🎄 NAVIDAD', '2x1 HOY', 'NUEVO INGRESO', 'COMBO']
+                      : ['SUPER PROMO', 'OFERTA DE HOY', 'COMBO', '🎄 NAVIDAD', 'BEBIDAS', 'GOLOSINAS']
+                    ).map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => setPromoDraft({ ...promoDraft, tag: sug })}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-800 hover:bg-gray-700 text-gray-300 hover:text-white transition"
+                      >
+                        +{sug}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Título del Producto */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                    Título Principal (Grande) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={promoDraft.titulo}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, titulo: e.target.value })}
+                    placeholder="Ej: Liquidación Invierno 40% OFF o Combo Familiar"
+                    className="w-full bg-gray-950 text-white font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                {/* Precio Actual y Precio Anterior Tachado */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                      Precio Oferta ($)
+                    </label>
+                    <input
+                      type="text"
+                      value={promoDraft.precio}
+                      onChange={(e) => setPromoDraft({ ...promoDraft, precio: e.target.value })}
+                      placeholder="Ej: $ 590 o 2 x $ 990"
+                      className="w-full bg-gray-950 text-yellow-300 font-mono font-black text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-emerald-400 outline-none"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                      Precio Antes (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={promoDraft.precioAnterior || ''}
+                      onChange={(e) => setPromoDraft({ ...promoDraft, precioAnterior: e.target.value })}
+                      placeholder="Ej: $ 890 (sale tachado)"
+                      className="w-full bg-gray-950 text-gray-300 font-mono font-bold text-sm py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Subtítulo / Lista de ítems */}
+                <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">
-                    Frase de Bajada
+                    {promoDraft.modelo === 'lista'
+                      ? 'Ítems de la Pizarra (separá cada ítem con | )'
+                      : 'Frase de Bajada / Detalle'}
                   </label>
                   <input
                     type="text"
                     value={promoDraft.subtitulo}
                     onChange={(e) => setPromoDraft({ ...promoDraft, subtitulo: e.target.value })}
-                    placeholder="Aprovechá hoy en Kiosko Belvedere"
-                    className="w-full bg-gray-950 text-white text-xs font-medium py-2.5 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                    placeholder={
+                      promoDraft.modelo === 'lista'
+                        ? 'Ej: Pan Flauta $ 65 | Bizcochos x6 $ 140 | Café $ 90'
+                        : `Aprovechá hoy en ${storeName}`
+                    }
+                    className="w-full bg-gray-950 text-white text-xs font-medium py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
-              </div>
 
-              {/* Pie de Pantalla */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                  Cinta Inferior (Nota)
-                </label>
-                <input
-                  type="text"
-                  value={promoDraft.nota}
-                  onChange={(e) => setPromoDraft({ ...promoDraft, nota: e.target.value })}
-                  placeholder="Hasta agotar stock | Kiosko Belvedere"
-                  className="w-full bg-gray-950 text-gray-300 text-xs py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
-                />
-              </div>
+                {/* Pie de Pantalla */}
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                    Cinta Inferior (Nota)
+                  </label>
+                  <input
+                    type="text"
+                    value={promoDraft.nota}
+                    onChange={(e) => setPromoDraft({ ...promoDraft, nota: e.target.value })}
+                    placeholder={`Hasta agotar stock | ${storeName}`}
+                    className="w-full bg-gray-950 text-gray-300 text-xs py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
+                  />
+                </div>
 
-              {/* Selector de Modelo / Estilo de Diseño del Anuncio */}
-              <div className="flex flex-col gap-2 pt-1">
-                <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider flex items-center justify-between">
-                  <span>Modelo / Estilo de Diseño</span>
-                  <span className="text-[11px] text-gray-300 font-bold">
-                    {promoDraft.modelo === 'inclinado' ? '⚡ Inclinado / \\' :
-                     promoDraft.modelo === 'dividido' ? '📦 2 Columnas' : '🏷️ Clásico Recto'}
-                  </span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { 
-                      id: 'inclinado', 
-                      title: '⚡ Inclinado / \\', 
-                      desc: 'Título inclinado / y precio \\' 
-                    },
-                    { 
-                      id: 'clasico', 
-                      title: '🏷️ Clásico', 
-                      desc: 'Cartel recto y centrado' 
-                    },
-                    { 
-                      id: 'dividido', 
-                      title: '📦 2 Columnas', 
-                      desc: 'Texto izq, precio der' 
-                    }
-                  ].map((m) => {
-                    const isSel = (promoDraft.modelo || 'inclinado') === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPromoDraft({ ...promoDraft, modelo: m.id })}
-                        className={`p-2.5 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                          isSel 
-                            ? 'bg-amber-500/20 border-yellow-400 text-white ring-2 ring-yellow-400/40 shadow' 
-                            : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
-                        }`}
-                      >
-                        <span className="text-xs font-black block text-white">{m.title}</span>
-                        <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
-                      </button>
-                    );
-                  })}
+                {/* Botones de Acción */}
+                <div className="flex gap-2.5 justify-end pt-3 border-t border-gray-800 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPromoModalOpen(false)}
+                    className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold transition"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    {editingPromoIndex !== null ? 'Guardar Cambios' : 'Publicar en la Tele'}
+                  </button>
                 </div>
               </div>
-
-              {/* Selector de Color de Fondo */}
-              <div className="flex flex-col gap-2 pt-1">
-                <label className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center justify-between">
-                  <span>Color / Tema de Fondo</span>
-                  <span className="text-[11px] text-gray-400 capitalize">
-                    {promoDraft.tema === 'orange' ? 'Naranja Fuego' :
-                     promoDraft.tema === 'yellow' ? 'Amarillo Impacto' :
-                     promoDraft.tema === 'purple' ? 'Violeta Neón' :
-                     promoDraft.tema === 'red' ? 'Rojo Explosivo' :
-                     promoDraft.tema === 'blue' ? 'Azul Real' : 'Verde Fresco'}
-                  </span>
-                </label>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {[
-                    { id: 'orange', label: 'Naranja', bg: 'bg-gradient-to-b from-[#ea580c] to-[#9a3412]' },
-                    { id: 'yellow', label: 'Amarillo', bg: 'bg-gradient-to-b from-[#ca8a04] to-[#713f12]' },
-                    { id: 'purple', label: 'Violeta', bg: 'bg-gradient-to-b from-[#7e22ce] to-[#3b0764]' },
-                    { id: 'red', label: 'Rojo', bg: 'bg-gradient-to-b from-[#dc2626] to-[#7f1d1d]' },
-                    { id: 'blue', label: 'Azul', bg: 'bg-gradient-to-b from-[#2563eb] to-[#1e3a8a]' },
-                    { id: 'emerald', label: 'Verde', bg: 'bg-gradient-to-b from-[#059669] to-[#064e3b]' }
-                  ].map((item) => {
-                    const isSel = promoDraft.tema === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setPromoDraft({ ...promoDraft, tema: item.id })}
-                        className={`relative py-2.5 px-1 rounded-xl border-2 transition text-center shadow ${item.bg} ${
-                          isSel ? 'border-yellow-400 ring-2 ring-yellow-400/50 scale-105' : 'border-white/20 opacity-70 hover:opacity-100'
-                        }`}
-                      >
-                        {isSel && (
-                          <div className="absolute top-1 right-1 bg-yellow-400 text-black rounded-full p-0.5">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </div>
-                        )}
-                        <span className="text-[11px] font-black text-white drop-shadow">
-                          {item.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Botones de Acción */}
-              <div className="flex gap-2.5 justify-end pt-3 border-t border-gray-800 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setPromoModalOpen(false)}
-                  className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold transition"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1.5"
-                >
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  {editingPromoIndex !== null ? 'Guardar Cambios' : 'Agregar Oferta a la Tele'}
-                </button>
-              </div>
-
             </form>
           </div>
         </div>

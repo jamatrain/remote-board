@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Remote Board TV</string>
+    <string name="loading">Conectando con el servidor...</string>
+    <string name="retry">Reintentando conexión...</string>
+</resources>

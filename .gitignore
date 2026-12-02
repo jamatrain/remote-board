@@ -3,3 +3,10 @@ dist/
 .DS_Store
 *.log
 .env
+data/stores/
+data/global-draws.json
+mobile_app/
+dist-apk/
+android-tv/.gradle/
+android-tv/build/
+android-tv/app/build/

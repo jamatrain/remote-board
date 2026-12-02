@@ -24,10 +24,11 @@ export function isRemoteStorageEnabled() {
  * Lee el estado completo del tablero desde Upstash Redis.
  * Retorna null si no hay clave guardada o si ocurre un error de red.
  */
-export async function loadFromRemoteStorage() {
+export async function loadFromRemoteStorage(customKey = null) {
   if (!isRemoteStorageEnabled()) return null;
 
-  const { url, token, key } = getConfig();
+  const { url, token, key: defaultKey } = getConfig();
+  const key = customKey || defaultKey;
   try {
     const res = await fetch(`${url}/get/${encodeURIComponent(key)}`, {
       method: 'GET',
@@ -66,10 +67,11 @@ export async function loadFromRemoteStorage() {
  * Persiste el estado en Upstash Redis serializando escrituras en orden
  * para evitar que un guardado anterior pise a uno más reciente.
  */
-export function saveToRemoteStorage(data) {
+export function saveToRemoteStorage(data, customKey = null) {
   if (!isRemoteStorageEnabled() || !data) return Promise.resolve(false);
 
-  const { url, token, key } = getConfig();
+  const { url, token, key: defaultKey } = getConfig();
+  const key = customKey || defaultKey;
   const serialized = JSON.stringify(data);
 
   pendingWrite = pendingWrite.then(async () => {

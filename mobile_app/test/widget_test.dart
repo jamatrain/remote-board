@@ -1,0 +1,74 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:remote_board_app/data/models/board_data.dart';
+import 'package:remote_board_app/data/models/store_summary.dart';
+import 'package:remote_board_app/ui/core/app_theme.dart';
+import 'package:remote_board_app/ui/features/auth/role_login_view.dart';
+
+void main() {
+  test('BoardData serializa y deserializa promos y medios de pago', () {
+    final board = BoardData.fromJson({
+      'storeSlug': 'panaderia-demo',
+      'storeType': 'comercio',
+      'nombreComercio': 'Panadería Demo',
+      'planStatus': 'active',
+      'rotationSeconds': 20,
+      'promociones': [
+        {
+          'id': 'p1',
+          'tag': 'CYBER WEEK',
+          'titulo': '2x1 Facturas',
+          'subtitulo': 'Solo hoy',
+          'precio': r'$ 180',
+          'precioAnterior': r'$ 250',
+          'nota': 'Hasta agotar stock',
+          'tema': 'cyberweek',
+          'modelo': 'urgencia',
+          'active': true,
+        },
+      ],
+      'mediosPago': {
+        'enabled': true,
+        'mostrarQrHero': true,
+        'metodos': {'mercadopago': true, 'debito': true},
+      },
+    });
+
+    expect(board.storeSlug, 'panaderia-demo');
+    expect(board.isKiosko, isFalse);
+    expect(board.promociones.length, 1);
+    expect(board.promociones.first.tema, 'cyberweek');
+    expect(board.mediosPago.enabled, isTrue);
+    expect(board.mediosPago.metodos['mercadopago'], isTrue);
+  });
+
+  test('StoreSummary detecta cuenta suspendida', () {
+    final summary = StoreSummary.fromJson({
+      'slug': 'local-test',
+      'storeType': 'comercio',
+      'nombreComercio': 'Local Test',
+      'planStatus': 'suspended',
+    });
+
+    expect(summary.isSuspended, isTrue);
+  });
+
+  testWidgets('RoleLoginView muestra pestañas Mi Comercio y SuperAdmin',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.buildDarkTheme(),
+        home: RoleLoginView(
+          initialBaseUrl: 'https://remote-board-xf6p.onrender.com',
+          initialSlug: '',
+          onSuperAdminAuthenticated: (_, _) async {},
+          onStoreOwnerAuthenticated: (_, _, _) async {},
+        ),
+      ),
+    );
+
+    expect(find.text('REMOTE BOARD'), findsOneWidget);
+    expect(find.text('Mi Comercio'), findsOneWidget);
+    expect(find.text('SuperAdmin'), findsOneWidget);
+  });
+}
