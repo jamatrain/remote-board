@@ -38,7 +38,19 @@ mobile_app/lib/
 
 ---
 
-## 🚀 Desarrollo y Compilación de APK
+## 📲 Descarga directa del APK desde GitHub
+
+Cada `push` en `main` o `feature/flutter-android-app` que modifique `mobile_app/` compila automáticamente el APK mediante GitHub Actions ([`.github/workflows/build-android-apk.yml`](../.github/workflows/build-android-apk.yml)):
+
+* **Descarga directa en el celular (sin `.zip`):**
+  `https://github.com/jamatrain/remote-board/releases/latest/download/remote-board-android.apk`
+* **Artifacts por ejecución:** pestaña **Actions → Build Android APK (Flutter)** en GitHub.
+
+> **Nota:** Esta app es para el **teléfono móvil Android** del administrador. En la **Android TV Box** se continúa usando **Fully Kiosk Browser** apuntando a la ruta web `/tv`.
+
+---
+
+## 🚀 Desarrollo y Compilación de APK (Local)
 
 ### Requisitos
 - Flutter SDK `>= 3.38` / Dart `>= 3.10`
