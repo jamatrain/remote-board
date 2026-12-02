@@ -431,7 +431,7 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const ua = navigator.userAgent || '';
-    const isAndroidTvWebView = /RemoteBoardTV|Android.*wv|AFT|BRAVIA|SmartTV|TV/i.test(ua);
+    const isAndroidTvWebView = /RemoteBoardTV|Android|AFT|BRAVIA|SmartTV|TV|Fully/i.test(ua);
     if (isAndroidTvWebView) {
       document.documentElement.classList.add('tv-performance-mode');
     }

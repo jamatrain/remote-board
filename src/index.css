@@ -304,12 +304,19 @@
 .tv-performance-mode .animate-snow-3,
 .tv-performance-mode .animate-twinkle,
 .tv-performance-mode .animate-twinkle-delayed,
-.tv-performance-mode .animate-pulse {
+.tv-performance-mode .animate-pulse,
+.tv-performance-mode .animate-pulse-glow,
+.tv-performance-mode .animate-float-price {
   animation: none !important;
+  will-change: auto !important;
 }
 
-.tv-performance-mode .animate-float-price {
-  animation-duration: 4s;
+.tv-performance-mode .animate-marquee {
+  animation: none !important;
+  width: 100% !important;
+  justify-content: center !important;
+  transform: none !important;
+  will-change: auto !important;
 }
 
 .tv-performance-mode .backdrop-blur,
