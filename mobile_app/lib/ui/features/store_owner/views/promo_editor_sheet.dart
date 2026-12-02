@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../data/models/board_data.dart';
 import '../../../core/app_theme.dart';
@@ -107,148 +108,11 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                     MediaQuery.of(context).viewInsets.bottom + 24,
                   ),
                   children: [
-                    // Live 16:9 TV Preview
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: LinearGradient(
-                            colors: themeMeta.gradient,
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          border: Border.all(
-                            color: themeMeta.accent.withValues(alpha: 0.7),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: themeMeta.accent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    '${themeMeta.emoji} ${_draft.tag.isEmpty ? "OFERTA" : _draft.tag}',
-                                    style: const TextStyle(
-                                      color: Colors.black,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  widget.storeName.toUpperCase(),
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Text(
-                              _draft.titulo.isEmpty
-                                  ? 'TÍTULO DE TU OFERTA'
-                                  : _draft.titulo,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                height: 1.1,
-                              ),
-                            ),
-                            if (_draft.subtitulo.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                _draft.subtitulo,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.82),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                if (_draft.precioAnterior.isNotEmpty) ...[
-                                  Text(
-                                    _draft.precioAnterior,
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.65),
-                                      fontSize: 13,
-                                      decoration: TextDecoration.lineThrough,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.35),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: themeMeta.accent),
-                                  ),
-                                  child: Text(
-                                    _draft.precio.isEmpty
-                                        ? r'$ 0'
-                                        : _draft.precio,
-                                    style: TextStyle(
-                                      color: themeMeta.accent,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                if (_draft.nota.isNotEmpty)
-                                  Flexible(
-                                    child: Text(
-                                      _draft.nota,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.78),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                    // Live 16:9 Animated TV Preview
+                    _AnimatedPromoPreview(
+                      draft: _draft,
+                      themeMeta: themeMeta,
+                      storeName: widget.storeName,
                     ),
                     const SizedBox(height: 16),
 
@@ -422,5 +286,529 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
         );
       },
     );
+  }
+}
+
+
+class _AnimatedPromoPreview extends StatefulWidget {
+  const _AnimatedPromoPreview({
+    required this.draft,
+    required this.themeMeta,
+    required this.storeName,
+  });
+
+  final PromoItem draft;
+  final PromoThemeMeta themeMeta;
+  final String storeName;
+
+  @override
+  State<_AnimatedPromoPreview> createState() => _AnimatedPromoPreviewState();
+}
+
+class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final draft = widget.draft;
+    final themeMeta = widget.themeMeta;
+    final isSplit = draft.modelo == 'dividido';
+    final isTilted = draft.modelo == 'inclinado';
+    final isShowcase = draft.modelo == 'vitrina';
+    final isUrgent = draft.modelo == 'urgencia';
+
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: themeMeta.gradient,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+            ),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _SeasonalBackdropPainter(
+                    themeId: draft.tema,
+                    accent: themeMeta.accent,
+                    progress: _controller.value,
+                  ),
+                );
+              },
+            ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: themeMeta.accent.withValues(alpha: isShowcase ? 0.95 : 0.7),
+                  width: isShowcase ? 2.4 : 1.5,
+                ),
+              ),
+              padding: const EdgeInsets.all(14),
+              child: isSplit
+                  ? _buildSplitLayout(draft, themeMeta)
+                  : _buildStandardLayout(
+                      draft,
+                      themeMeta,
+                      isTilted: isTilted,
+                      isUrgent: isUrgent,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStandardLayout(
+    PromoItem draft,
+    PromoThemeMeta themeMeta, {
+    required bool isTilted,
+    required bool isUrgent,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Transform.rotate(
+              angle: isTilted ? -0.04 : 0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isUrgent ? const Color(0xFFFACC15) : themeMeta.accent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${themeMeta.emoji} ${draft.tag.isEmpty ? "OFERTA" : draft.tag}',
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              widget.storeName.toUpperCase(),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.9),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        Text(
+          draft.titulo.isEmpty ? 'TÍTULO DE TU OFERTA' : draft.titulo,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            height: 1.08,
+            shadows: [
+              Shadow(
+                color: Colors.black54,
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+        ),
+        if (draft.subtitulo.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            draft.subtitulo,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const Spacer(),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (draft.precioAnterior.isNotEmpty) ...[
+              Text(
+                draft.precioAnterior,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  fontSize: 13,
+                  decoration: TextDecoration.lineThrough,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Transform.rotate(
+              angle: isTilted ? -0.03 : 0,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: themeMeta.accent, width: 1.5),
+                ),
+                child: Text(
+                  draft.precio.isEmpty ? r'$ 0' : draft.precio,
+                  style: TextStyle(
+                    color: themeMeta.accent,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+            const Spacer(),
+            if (draft.nota.isNotEmpty)
+              Flexible(
+                child: Text(
+                  draft.nota,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSplitLayout(PromoItem draft, PromoThemeMeta themeMeta) {
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: themeMeta.accent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  '${themeMeta.emoji} ${draft.tag.isEmpty ? "OFERTA" : draft.tag}',
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                draft.titulo.isEmpty ? 'TÍTULO DE TU OFERTA' : draft.titulo,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  height: 1.08,
+                ),
+              ),
+              if (draft.subtitulo.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  draft.subtitulo,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.84),
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 2,
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.42),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: themeMeta.accent, width: 1.5),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (draft.precioAnterior.isNotEmpty)
+                  Text(
+                    draft.precioAnterior,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      fontSize: 11.5,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    draft.precio.isEmpty ? r'$ 0' : draft.precio,
+                    style: TextStyle(
+                      color: themeMeta.accent,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeasonalBackdropPainter extends CustomPainter {
+  const _SeasonalBackdropPainter({
+    required this.themeId,
+    required this.accent,
+    required this.progress,
+  });
+
+  final String themeId;
+  final Color accent;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress * 2 * math.pi;
+
+    switch (themeId) {
+      case 'navidad':
+        _paintNavidad(canvas, size, t);
+      case 'cyberweek':
+        _paintCyberWeek(canvas, size, t);
+      case 'halloween':
+        _paintHalloween(canvas, size, t);
+      case 'liquidacion':
+        _paintLiquidacion(canvas, size);
+      case 'blackfriday':
+        _paintBlackFriday(canvas, size, t);
+      case 'especial':
+        _paintEspecial(canvas, size, t);
+      default:
+        _paintAmbientGlow(canvas, size, t);
+    }
+  }
+
+  void _paintNavidad(Canvas canvas, Size size, double t) {
+    // Festive pine silhouette on right
+    final treePaint = Paint()
+      ..color = const Color(0xFF16A34A).withValues(alpha: 0.34);
+    final cx = size.width * 0.86;
+    for (var tier = 0; tier < 3; tier++) {
+      final topY = size.height * (0.20 + tier * 0.17);
+      final halfW = size.width * (0.06 + tier * 0.032);
+      final path = Path()
+        ..moveTo(cx, topY)
+        ..lineTo(cx - halfW, topY + size.height * 0.24)
+        ..lineTo(cx + halfW, topY + size.height * 0.24)
+        ..close();
+      canvas.drawPath(path, treePaint);
+    }
+
+    // Star on tree top (pulsing)
+    final starPulse = 0.65 + 0.35 * math.sin(t * 2);
+    canvas.drawCircle(
+      Offset(cx, size.height * 0.18),
+      5.5 * starPulse,
+      Paint()..color = const Color(0xFFFDE047).withValues(alpha: 0.85),
+    );
+
+    // Falling snowflakes
+    final snowPaint = Paint()..color = Colors.white.withValues(alpha: 0.65);
+    for (var i = 0; i < 18; i++) {
+      final x = ((i * 0.173 + 0.05) % 1.0) * size.width +
+          math.sin(t + i) * 5.0;
+      final y = (((i * 0.29 + progress) % 1.0)) * size.height;
+      final r = 1.6 + (i % 3) * 0.9;
+      canvas.drawCircle(Offset(x, y), r, snowPaint);
+    }
+
+    // Twinkling fairy lights along top
+    final lightColors = [
+      const Color(0xFFFDE047),
+      const Color(0xFFEF4444),
+      const Color(0xFF22C55E),
+      const Color(0xFF38BDF8),
+    ];
+    for (var i = 0; i < 10; i++) {
+      final lx = size.width * (0.05 + i * 0.10);
+      final ly = 7.0 + math.sin(i * 0.9) * 3.0;
+      final alpha = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(t * 2 + i * 1.1));
+      canvas.drawCircle(
+        Offset(lx, ly),
+        3.2,
+        Paint()..color = lightColors[i % lightColors.length].withValues(alpha: alpha),
+      );
+    }
+  }
+
+  void _paintCyberWeek(Canvas canvas, Size size, double t) {
+    final gridPaint = Paint()
+      ..color = const Color(0xFF22D3EE).withValues(alpha: 0.18)
+      ..strokeWidth = 1;
+    const step = 22.0;
+    final offset = (progress * step) % step;
+    for (var x = offset; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (var y = offset; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    // Animated neon scanline
+    final scanY = progress * size.height;
+    canvas.drawLine(
+      Offset(0, scanY),
+      Offset(size.width, scanY),
+      Paint()
+        ..color = const Color(0xFF22D3EE).withValues(alpha: 0.55)
+        ..strokeWidth = 2.2,
+    );
+    // Corner glow
+    final pulse = 0.2 + 0.15 * math.sin(t * 2);
+    canvas.drawCircle(
+      Offset(size.width * 0.88, size.height * 0.25),
+      44,
+      Paint()..color = const Color(0xFFA855F7).withValues(alpha: pulse),
+    );
+  }
+
+  void _paintHalloween(Canvas canvas, Size size, double t) {
+    // Glowing moon
+    final moonGlow = 0.22 + 0.12 * math.sin(t);
+    canvas.drawCircle(
+      Offset(size.width * 0.85, size.height * 0.26),
+      26,
+      Paint()..color = const Color(0xFFFB923C).withValues(alpha: moonGlow),
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.85, size.height * 0.26),
+      15,
+      Paint()..color = const Color(0xFFFDE047).withValues(alpha: 0.55),
+    );
+
+    // Floating embers
+    for (var i = 0; i < 14; i++) {
+      final x = ((i * 0.21 + 0.08) % 1.0) * size.width + math.cos(t + i) * 6;
+      final y = (1.0 - ((i * 0.19 + progress) % 1.0)) * size.height;
+      canvas.drawCircle(
+        Offset(x, y),
+        2.2 + (i % 2),
+        Paint()..color = const Color(0xFFFB923C).withValues(alpha: 0.55),
+      );
+    }
+  }
+
+  void _paintLiquidacion(Canvas canvas, Size size) {
+    final stripePaint = Paint()
+      ..color = const Color(0xFFFACC15).withValues(alpha: 0.16)
+      ..strokeWidth = 10;
+    const spacing = 36.0;
+    final shift = progress * spacing;
+    for (var x = -size.height; x < size.width + size.height; x += spacing) {
+      canvas.drawLine(
+        Offset(x + shift, 0),
+        Offset(x + shift - size.height * 0.6, size.height),
+        stripePaint,
+      );
+    }
+  }
+
+  void _paintBlackFriday(Canvas canvas, Size size, double t) {
+    final sweepX = (0.15 + 0.7 * (0.5 + 0.5 * math.sin(t))) * size.width;
+    canvas.drawCircle(
+      Offset(sweepX, size.height * 0.3),
+      64,
+      Paint()..color = const Color(0xFFFACC15).withValues(alpha: 0.14),
+    );
+    final linePaint = Paint()
+      ..color = const Color(0xFFFACC15).withValues(alpha: 0.35)
+      ..strokeWidth = 1.5;
+    canvas.drawLine(
+      Offset(0, size.height * 0.16),
+      Offset(size.width, size.height * 0.16),
+      linePaint,
+    );
+  }
+
+  void _paintEspecial(Canvas canvas, Size size, double t) {
+    for (var i = 0; i < 16; i++) {
+      final x = ((i * 0.19 + 0.06) % 1.0) * size.width;
+      final y = ((i * 0.27 + 0.1) % 1.0) * size.height + math.sin(t + i) * 4;
+      final alpha = 0.25 + 0.55 * (0.5 + 0.5 * math.sin(t * 2 + i));
+      canvas.drawCircle(
+        Offset(x, y),
+        2.5 + (i % 3),
+        Paint()..color = const Color(0xFFFDE047).withValues(alpha: alpha),
+      );
+    }
+  }
+
+  void _paintAmbientGlow(Canvas canvas, Size size, double t) {
+    final dx = math.cos(t) * 14;
+    final dy = math.sin(t) * 8;
+    canvas.drawCircle(
+      Offset(size.width * 0.85 + dx, size.height * 0.25 + dy),
+      48,
+      Paint()..color = accent.withValues(alpha: 0.16),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeasonalBackdropPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.themeId != themeId ||
+        oldDelegate.accent != accent;
   }
 }

@@ -69,4 +69,4 @@ jobs:
             - Descargá `remote-board-android.apk` directamente en tu teléfono Android para instalarlo.
           files: mobile_app/build/app/outputs/flutter-apk/remote-board-android.apk
           prerelease: false
-          make_latest: true
+          make_latest: false

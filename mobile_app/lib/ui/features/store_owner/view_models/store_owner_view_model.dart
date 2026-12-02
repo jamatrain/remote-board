@@ -114,11 +114,11 @@ class StoreOwnerViewModel extends ChangeNotifier {
     );
   }
 
-  Future<String?> sendTvControl(String action) async {
+  Future<String?> sendTvControl(String action, {String? slideId}) async {
     _isSaving = true;
     notifyListeners();
     try {
-      await repository.sendControl(action);
+      await repository.sendControl(action, slideId: slideId);
       if (action == 'togglePause' && _board != null) {
         _board = _board!.copyWith(isPaused: !_board!.isPaused);
       }

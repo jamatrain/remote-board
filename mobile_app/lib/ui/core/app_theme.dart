@@ -252,7 +252,7 @@ class AppTheme {
 
   static const List<PaymentMethodMeta> paymentMethodsCatalog = [
     PaymentMethodMeta(
-      id: 'mercadopago',
+      id: 'mercadoPago',
       label: 'Mercado Pago',
       subtitle: 'QR y App de Mercado Libre',
       color: Color(0xFF009EE3),

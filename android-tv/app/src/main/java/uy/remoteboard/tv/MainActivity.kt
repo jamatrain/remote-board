@@ -50,7 +50,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val PREFS_NAME = "rb_tv_prefs"
         const val KEY_SERVER_URL = "server_url"
-        const val DEFAULT_URL = "https://kiosko-belvedere.onrender.com/tv"
+        const val DEFAULT_URL = "https://remote-board-xf6p.onrender.com/tv"
+        const val LEGACY_DEFAULT_URL = "https://kiosko-belvedere.onrender.com/tv"
         const val RETRY_DELAY_MS = 5000L
         const val UPDATE_CHECK_DELAY_MS = 10000L
     }
@@ -174,7 +175,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getTargetUrl(): String {
-        return prefs.getString(KEY_SERVER_URL, DEFAULT_URL) ?: DEFAULT_URL
+        val saved = prefs.getString(KEY_SERVER_URL, null)?.trim()
+        if (saved.isNullOrEmpty() || saved.startsWith("https://kiosko-belvedere.onrender.com")) {
+            return DEFAULT_URL
+        }
+        return saved
     }
 
     private fun getServerOrigin(): String {
@@ -183,7 +188,7 @@ class MainActivity : AppCompatActivity() {
             val portPart = if (uri.port != -1) ":${uri.port}" else ""
             "${uri.scheme}://${uri.host}$portPart"
         } catch (_: Exception) {
-            "https://kiosko-belvedere.onrender.com"
+            "https://remote-board-xf6p.onrender.com"
         }
     }
 

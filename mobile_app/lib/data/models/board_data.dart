@@ -116,7 +116,7 @@ class PaymentMethodsConfig {
   final Map<String, bool> metodos;
 
   static const Map<String, bool> defaultMetodos = {
-    'mercadopago': true,
+    'mercadoPago': true,
     'debito': true,
     'credito': true,
     'visa': true,
@@ -131,10 +131,10 @@ class PaymentMethodsConfig {
   factory PaymentMethodsConfig.defaults() {
     return PaymentMethodsConfig(
       enabled: false,
-      titulo: 'MEDIOS DE PAGO',
-      subtitulo: 'Aceptamos Débito, Crédito y Mercado Pago en tu compra',
-      nota: 'Consultá por cuotas sin recargo • Pagá con QR al instante',
-      tema: 'azul_mp',
+      titulo: '¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!',
+      subtitulo: 'Pagá cómodo, rápido y sin vueltas en nuestro mostrador',
+      nota: 'Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo',
+      tema: 'mercado',
       mostrarQrHero: true,
       metodos: Map<String, bool>.from(defaultMetodos),
     );
@@ -145,19 +145,30 @@ class PaymentMethodsConfig {
     final rawMethods = (json['metodos'] as Map<String, dynamic>?) ?? const {};
     final merged = Map<String, bool>.from(defaultMetodos);
     for (final entry in rawMethods.entries) {
-      merged[entry.key] = entry.value == true;
+      final key = entry.key == 'mercadopago' ? 'mercadoPago' : entry.key;
+      merged[key] = entry.value == true;
     }
+    final rawTema = (json['tema'] ?? 'mercado').toString();
+    final normalizedTema = switch (rawTema) {
+      'azul_mp' => 'mercado',
+      'oscuro_gold' => 'vip',
+      _ => rawTema,
+    };
     return PaymentMethodsConfig(
       enabled: json['enabled'] == true,
-      titulo: (json['titulo'] ?? 'MEDIOS DE PAGO').toString(),
+      titulo: (json['titulo'] ?? '¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!')
+          .toString(),
       subtitulo: (json['subtitulo'] ??
-              'Aceptamos Débito, Crédito y Mercado Pago en tu compra')
+              'Pagá cómodo, rápido y sin vueltas en nuestro mostrador')
           .toString(),
-      nota: (json['nota'] ??
-              'Consultá por cuotas sin recargo • Pagá con QR al instante')
+      nota: (json['notaPie'] ??
+              json['nota'] ??
+              'Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo')
           .toString(),
-      tema: (json['tema'] ?? 'azul_mp').toString(),
-      mostrarQrHero: json['mostrarQrHero'] != false,
+      tema: normalizedTema,
+      mostrarQrHero: json.containsKey('destacarMercadoPago')
+          ? json['destacarMercadoPago'] != false
+          : json['mostrarQrHero'] != false,
       metodos: merged,
     );
   }
@@ -167,9 +178,9 @@ class PaymentMethodsConfig {
       'enabled': enabled,
       'titulo': titulo,
       'subtitulo': subtitulo,
-      'nota': nota,
+      'notaPie': nota,
       'tema': tema,
-      'mostrarQrHero': mostrarQrHero,
+      'destacarMercadoPago': mostrarQrHero,
       'metodos': metodos,
     };
   }
@@ -195,6 +206,80 @@ class PaymentMethodsConfig {
   }
 }
 
+class LotteryGameData {
+  const LotteryGameData({
+    required this.fecha,
+    required this.numeros,
+  });
+
+  final String fecha;
+  final List<String> numeros;
+
+  bool get hasNumbers => numeros.any((n) => n.trim().isNotEmpty);
+
+  factory LotteryGameData.empty() =>
+      const LotteryGameData(fecha: '', numeros: []);
+
+  factory LotteryGameData.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return LotteryGameData.empty();
+    final rawNums = (json['numeros'] as List<dynamic>?) ?? const [];
+    return LotteryGameData(
+      fecha: (json['fecha'] ?? '').toString(),
+      numeros: rawNums.map((e) => e.toString()).toList(),
+    );
+  }
+}
+
+class CincoDeOroData {
+  const CincoDeOroData({
+    required this.fecha,
+    required this.numerosOro,
+    required this.bolillaExtra,
+    required this.numerosRevancha,
+    required this.pozoOro,
+    required this.pozoRevancha,
+    required this.proximoSorteo,
+  });
+
+  final String fecha;
+  final List<String> numerosOro;
+  final String bolillaExtra;
+  final List<String> numerosRevancha;
+  final String pozoOro;
+  final String pozoRevancha;
+  final String proximoSorteo;
+
+  bool get hasNumbers => numerosOro.any((n) => n.trim().isNotEmpty);
+
+  factory CincoDeOroData.empty() => const CincoDeOroData(
+        fecha: '',
+        numerosOro: [],
+        bolillaExtra: '',
+        numerosRevancha: [],
+        pozoOro: r'$ 0',
+        pozoRevancha: r'$ 0',
+        proximoSorteo: '',
+      );
+
+  factory CincoDeOroData.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return CincoDeOroData.empty();
+    return CincoDeOroData(
+      fecha: (json['fecha'] ?? '').toString(),
+      numerosOro: ((json['numerosOro'] as List<dynamic>?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      bolillaExtra: (json['bolillaExtra'] ?? '').toString(),
+      numerosRevancha:
+          ((json['numerosRevancha'] as List<dynamic>?) ?? const [])
+              .map((e) => e.toString())
+              .toList(),
+      pozoOro: (json['pozoOro'] ?? r'$ 0').toString(),
+      pozoRevancha: (json['pozoRevancha'] ?? r'$ 0').toString(),
+      proximoSorteo: (json['proximoSorteo'] ?? '').toString(),
+    );
+  }
+}
+
 class BoardData {
   const BoardData({
     required this.storeSlug,
@@ -206,6 +291,19 @@ class BoardData {
     required this.promociones,
     required this.mediosPago,
     required this.activeScreens,
+    this.quinielaVespertina = const LotteryGameData(fecha: '', numeros: []),
+    this.tombolaVespertina = const LotteryGameData(fecha: '', numeros: []),
+    this.quinielaNocturna = const LotteryGameData(fecha: '', numeros: []),
+    this.tombolaNocturna = const LotteryGameData(fecha: '', numeros: []),
+    this.cincoDeOro = const CincoDeOroData(
+      fecha: '',
+      numerosOro: [],
+      bolillaExtra: '',
+      numerosRevancha: [],
+      pozoOro: r'$ 0',
+      pozoRevancha: r'$ 0',
+      proximoSorteo: '',
+    ),
     this.updatedAt,
     this.rawJson = const {},
   });
@@ -219,6 +317,11 @@ class BoardData {
   final List<PromoItem> promociones;
   final PaymentMethodsConfig mediosPago;
   final Map<String, bool> activeScreens;
+  final LotteryGameData quinielaVespertina;
+  final LotteryGameData tombolaVespertina;
+  final LotteryGameData quinielaNocturna;
+  final LotteryGameData tombolaNocturna;
+  final CincoDeOroData cincoDeOro;
   final String? updatedAt;
   final Map<String, dynamic> rawJson;
 
@@ -249,6 +352,21 @@ class BoardData {
         json['mediosPago'] as Map<String, dynamic>?,
       ),
       activeScreens: screens,
+      quinielaVespertina: LotteryGameData.fromJson(
+        json['quinielaVespertina'] as Map<String, dynamic>?,
+      ),
+      tombolaVespertina: LotteryGameData.fromJson(
+        json['tombolaVespertina'] as Map<String, dynamic>?,
+      ),
+      quinielaNocturna: LotteryGameData.fromJson(
+        json['quinielaNocturna'] as Map<String, dynamic>?,
+      ),
+      tombolaNocturna: LotteryGameData.fromJson(
+        json['tombolaNocturna'] as Map<String, dynamic>?,
+      ),
+      cincoDeOro: CincoDeOroData.fromJson(
+        json['cincoDeOro'] as Map<String, dynamic>?,
+      ),
       updatedAt: json['updatedAt']?.toString(),
       rawJson: json,
     );
@@ -285,6 +403,11 @@ class BoardData {
       promociones: promociones ?? this.promociones,
       mediosPago: mediosPago ?? this.mediosPago,
       activeScreens: activeScreens ?? this.activeScreens,
+      quinielaVespertina: quinielaVespertina,
+      tombolaVespertina: tombolaVespertina,
+      quinielaNocturna: quinielaNocturna,
+      tombolaNocturna: tombolaNocturna,
+      cincoDeOro: cincoDeOro,
       updatedAt: updatedAt,
       rawJson: rawJson,
     );

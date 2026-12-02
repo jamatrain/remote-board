@@ -29,8 +29,18 @@ void main() {
       ],
       'mediosPago': {
         'enabled': true,
-        'mostrarQrHero': true,
-        'metodos': {'mercadopago': true, 'debito': true},
+        'destacarMercadoPago': true,
+        'metodos': {'mercadoPago': true, 'debito': true},
+      },
+      'quinielaVespertina': {
+        'fecha': '02/12/26',
+        'numeros': ['1234', '5678'],
+      },
+      'cincoDeOro': {
+        'fecha': '01/12/26',
+        'numerosOro': ['05', '12', '23', '34', '45'],
+        'bolillaExtra': '19',
+        'pozoOro': r'$ 20.000.000',
       },
     });
 
@@ -39,7 +49,9 @@ void main() {
     expect(board.promociones.length, 1);
     expect(board.promociones.first.tema, 'cyberweek');
     expect(board.mediosPago.enabled, isTrue);
-    expect(board.mediosPago.metodos['mercadopago'], isTrue);
+    expect(board.mediosPago.metodos['mercadoPago'], isTrue);
+    expect(board.quinielaVespertina.hasNumbers, isTrue);
+    expect(board.cincoDeOro.numerosOro.length, 5);
   });
 
   test('StoreSummary detecta cuenta suspendida', () {

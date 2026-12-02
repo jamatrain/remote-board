@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../../data/models/board_data.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/store_owner_view_model.dart';
@@ -193,14 +192,6 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
             ),
             actions: [
               IconButton(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: vm.tvUrl));
-                  _showSnack('Link TV copiado: ${vm.tvUrl}');
-                },
-                icon: const Icon(Icons.tv_rounded),
-                tooltip: 'Copiar Link TV',
-              ),
-              IconButton(
                 onPressed: vm.loadBoard,
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Sincronizar',
@@ -266,12 +257,16 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
                   final err = await vm.togglePromoActive(i, active);
                   if (err != null) _showSnack(err, isError: true);
                 },
-                onSendControl: (action) async {
-                  final err = await vm.sendTvControl(action);
+                onSendControl: (action, {String? slideId}) async {
+                  final err = await vm.sendTvControl(action, slideId: slideId);
                   if (err != null) {
                     _showSnack(err, isError: true);
                   } else {
-                    _showSnack('Comando enviado al TV');
+                    _showSnack(
+                      slideId != null
+                          ? 'Mostrando pantalla en el TV'
+                          : 'Comando enviado al TV',
+                    );
                   }
                 },
                 onSyncLaBanca: () async {
@@ -300,7 +295,7 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
               ),
               _SettingsTab(
                 board: board,
-                tvUrl: vm.tvUrl,
+                tvStatus: vm.tvStatus,
                 isSaving: vm.isSaving,
                 onSaveSettings: (name, seconds) async {
                   final err = await vm.updateSettings(
@@ -339,7 +334,7 @@ class _PromosAndControlTab extends StatelessWidget {
   final void Function(PromoItem promo, int index) onEditPromo;
   final Future<void> Function(int index) onDeletePromo;
   final Future<void> Function(int index, bool active) onTogglePromo;
-  final Future<void> Function(String action) onSendControl;
+  final Future<void> Function(String action, {String? slideId}) onSendControl;
   final Future<void> Function() onSyncLaBanca;
 
   @override
@@ -453,6 +448,14 @@ class _PromosAndControlTab extends StatelessWidget {
               ),
             ),
           ),
+          if (board.isKiosko) ...[
+            const SizedBox(height: 16),
+            _DrawsPreviewCard(
+              board: board,
+              isBusy: vm.isSaving,
+              onShowOnTv: (slideId) => onSendControl('goto', slideId: slideId),
+            ),
+          ],
           const SizedBox(height: 16),
 
           Row(
@@ -597,14 +600,14 @@ class _PromoListCard extends StatelessWidget {
 class _SettingsTab extends StatefulWidget {
   const _SettingsTab({
     required this.board,
-    required this.tvUrl,
+    required this.tvStatus,
     required this.isSaving,
     required this.onSaveSettings,
     required this.onChangePin,
   });
 
   final BoardData board;
-  final String tvUrl;
+  final TvSyncStatus? tvStatus;
   final bool isSaving;
   final Future<void> Function(String name, int seconds) onSaveSettings;
   final VoidCallback onChangePin;
@@ -687,17 +690,20 @@ class _SettingsTabState extends State<_SettingsTab> {
         const SizedBox(height: 12),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.tv_rounded, color: AppTheme.cyan),
-            title: const Text('URL de tu Televisor'),
-            subtitle: Text(widget.tvUrl, style: const TextStyle(fontSize: 12)),
-            trailing: IconButton(
-              icon: const Icon(Icons.copy_rounded),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: widget.tvUrl));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('URL de TV copiada')),
-                );
-              },
+            leading: Icon(
+              Icons.tv_rounded,
+              color: (widget.tvStatus?.connectedTvs ?? 0) > 0
+                  ? AppTheme.emerald
+                  : AppTheme.cyan,
+            ),
+            title: Text(
+              (widget.tvStatus?.connectedTvs ?? 0) > 0
+                  ? 'TV vinculada en vivo (${widget.tvStatus!.connectedTvs} online)'
+                  : 'Vinculación automática con Android TV',
+            ),
+            subtitle: const Text(
+              'La app Remote Board TV se conecta automáticamente al servidor al ingresar tu PIN o escanear el QR en pantalla.',
+              style: TextStyle(fontSize: 12),
             ),
           ),
         ),
@@ -787,6 +793,375 @@ class _SuspendedAccountScreen extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class _DrawsPreviewCard extends StatefulWidget {
+  const _DrawsPreviewCard({
+    required this.board,
+    required this.isBusy,
+    required this.onShowOnTv,
+  });
+
+  final BoardData board;
+  final bool isBusy;
+  final Future<void> Function(String slideId) onShowOnTv;
+
+  @override
+  State<_DrawsPreviewCard> createState() => _DrawsPreviewCardState();
+}
+
+class _DrawsPreviewCardState extends State<_DrawsPreviewCard> {
+  String _selectedId = 'quinielaVespertina';
+
+  static const _tabs = [
+    ('quinielaVespertina', 'Quiniela Vesp.'),
+    ('tombolaVespertina', 'Tómbola Vesp.'),
+    ('quinielaNocturna', 'Quiniela Noct.'),
+    ('tombolaNocturna', 'Tómbola Noct.'),
+    ('cincoDeOroSorteo', '5 de Oro'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.casino_rounded,
+                  color: AppTheme.gold,
+                  size: 19,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'PREVISUALIZACIÓN DE SORTEOS',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.0,
+                      color: AppTheme.gold,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: widget.isBusy
+                      ? null
+                      : () => widget.onShowOnTv(_selectedId),
+                  icon: const Icon(Icons.tv_rounded, size: 16),
+                  label: const Text(
+                    'Ver en TV',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.emerald,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 32),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 34,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _tabs.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, idx) {
+                  final (id, label) = _tabs[idx];
+                  final selected = _selectedId == id;
+                  return ChoiceChip(
+                    label: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: selected ? Colors.black : Colors.white70,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: AppTheme.gold,
+                    backgroundColor: const Color(0xFF0B1120),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _selectedId = id),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_selectedId == 'cincoDeOroSorteo')
+              _buildCincoDeOroPreview(widget.board.cincoDeOro)
+            else
+              _buildLotteryGridPreview(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLotteryGridPreview() {
+    final isTombola = _selectedId.startsWith('tombola');
+    final game = switch (_selectedId) {
+      'quinielaVespertina' => widget.board.quinielaVespertina,
+      'tombolaVespertina' => widget.board.tombolaVespertina,
+      'quinielaNocturna' => widget.board.quinielaNocturna,
+      'tombolaNocturna' => widget.board.tombolaNocturna,
+      _ => widget.board.quinielaVespertina,
+    };
+
+    if (!game.hasNumbers) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1120),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Text(
+          'Sin números cargados aún. Tocá "Sincronizar Sorteos La Banca" para actualizar.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: Colors.white60),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          colors: isTombola
+              ? const [Color(0xFF0C4A6E), Color(0xFF082F49)]
+              : const [Color(0xFF1E1B4B), Color(0xFF0F172A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: (isTombola ? AppTheme.cyan : AppTheme.gold)
+              .withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (game.fecha.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Sorteo ${game.fecha}',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < game.numeros.length && i < 20; i++)
+                Container(
+                  width: 56,
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: BoxDecoration(
+                    color: (!isTombola && i == 0)
+                        ? AppTheme.gold
+                        : isTombola
+                            ? const Color(0xFF38BDF8)
+                            : Colors.black.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(isTombola ? 16 : 8),
+                    border: Border.all(
+                      color: (!isTombola && i == 0)
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      if (!isTombola)
+                        Text(
+                          '${i + 1}°',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: i == 0 ? Colors.black87 : Colors.white54,
+                          ),
+                        ),
+                      Text(
+                        game.numeros[i].isEmpty ? '--' : game.numeros[i],
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          color: (isTombola || i == 0)
+                              ? Colors.black
+                              : Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCincoDeOroPreview(CincoDeOroData data) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF172554)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                data.fecha.isEmpty ? '5 DE ORO' : '5 DE ORO • ${data.fecha}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.gold,
+                ),
+              ),
+              if (data.proximoSorteo.isNotEmpty)
+                Text(
+                  'Próx: ${data.proximoSorteo}',
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (!data.hasNumbers)
+            const Text(
+              'Sin bolillas cargadas aún.',
+              style: TextStyle(fontSize: 12, color: Colors.white60),
+            )
+          else ...[
+            const Text(
+              'POZO DE ORO',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final ball in data.numerosOro)
+                  _goldBall(ball, isExtra: false),
+                if (data.bolillaExtra.isNotEmpty)
+                  _goldBall(data.bolillaExtra, isExtra: true),
+              ],
+            ),
+            if (data.numerosRevancha.any((b) => b.trim().isNotEmpty)) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'REVANCHA',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white70,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final ball in data.numerosRevancha)
+                    _goldBall(ball, isExtra: false, isRevancha: true),
+                ],
+              ),
+            ],
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Pozo Oro: ${data.pozoOro}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.gold,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  'Revancha: ${data.pozoRevancha}',
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _goldBall(
+    String number, {
+    required bool isExtra,
+    bool isRevancha = false,
+  }) {
+    final colors = isExtra
+        ? const [Color(0xFFFDE68A), Color(0xFFF97316), Color(0xFF9A3412)]
+        : isRevancha
+            ? const [Color(0xFFBAE6FD), Color(0xFF0284C7), Color(0xFF0C4A6E)]
+            : const [Color(0xFFFFF7A1), Color(0xFFFACC15), Color(0xFFCA8A04)];
+    return Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.35),
+          colors: colors,
+        ),
+        border: Border.all(
+          color: isExtra ? Colors.white : Colors.white.withValues(alpha: 0.45),
+          width: isExtra ? 1.6 : 1,
+        ),
+      ),
+      child: Text(
+        number,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w900,
+          color: isRevancha ? Colors.white : Colors.black,
         ),
       ),
     );
