@@ -202,12 +202,10 @@
 
 @keyframes tvTwinkle {
   0%, 100% {
-    opacity: 0.35;
-    transform: scale(0.85);
+    opacity: 0.4;
   }
   50% {
     opacity: 1;
-    transform: scale(1.18);
   }
 }
 
@@ -292,31 +290,27 @@
 
 /* =========================================================================
    MODO ALTO RENDIMIENTO PARA ANDROID TV BOX (MXQ Pro / WebView GPU limitada)
-   Evita re-rasterizaciones en CPU de SVGs 1280x720 en cada frame para que
-   los banners marquee, la barra de progreso y las transiciones corran a 60 FPS.
+   Mantiene las animaciones vivas (nieve, luces, adornos, marquee, pulso)
+   aceleradas en GPU (translate3d / opacity) y desactiva solo los filtros
+   costosos en CPU (sunburst gigante rotando y backdrop-blur).
    ========================================================================= */
-.tv-performance-mode .animate-spin-slow,
-.tv-performance-mode .animate-ornament-sway,
-.tv-performance-mode .animate-ornament-sway-alt,
-.tv-performance-mode .animate-bat-float,
-.tv-performance-mode .animate-snow-1,
-.tv-performance-mode .animate-snow-2,
-.tv-performance-mode .animate-snow-3,
-.tv-performance-mode .animate-twinkle,
-.tv-performance-mode .animate-twinkle-delayed,
-.tv-performance-mode .animate-pulse,
-.tv-performance-mode .animate-pulse-glow,
-.tv-performance-mode .animate-float-price {
+.tv-performance-mode .animate-spin-slow {
   animation: none !important;
-  will-change: auto !important;
 }
 
-.tv-performance-mode .animate-marquee {
-  animation: none !important;
-  width: 100% !important;
-  justify-content: center !important;
-  transform: none !important;
-  will-change: auto !important;
+.tv-performance-mode .animate-snow-3 {
+  display: none;
+}
+
+.tv-performance-mode .animate-marquee,
+.tv-performance-mode .animate-float-price,
+.tv-performance-mode .animate-snow-1,
+.tv-performance-mode .animate-snow-2,
+.tv-performance-mode .animate-ornament-sway,
+.tv-performance-mode .animate-ornament-sway-alt,
+.tv-performance-mode .animate-bat-float {
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .tv-performance-mode .backdrop-blur,
