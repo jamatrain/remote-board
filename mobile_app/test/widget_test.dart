@@ -25,6 +25,7 @@ void main() {
           'nota': 'Hasta agotar stock',
           'tema': 'cyberweek',
           'modelo': 'urgencia',
+          'animacionNivel': 5,
           'active': true,
         },
       ],
@@ -49,6 +50,7 @@ void main() {
     expect(board.isKiosko, isFalse);
     expect(board.promociones.length, 1);
     expect(board.promociones.first.tema, 'cyberweek');
+    expect(board.promociones.first.animacionNivel, 5);
     expect(board.mediosPago.enabled, isTrue);
     expect(board.mediosPago.metodos['mercadoPago'], isTrue);
     expect(board.quinielaVespertina.hasNumbers, isTrue);

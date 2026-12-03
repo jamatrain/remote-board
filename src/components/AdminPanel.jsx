@@ -156,7 +156,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     precioAnterior: '',
     nota: 'Hasta agotar stock',
     tema: 'orange',
-    modelo: 'inclinado'
+    modelo: 'inclinado',
+    animacionNivel: 3
   });
 
   // References for auto-jumping inputs
@@ -693,7 +694,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         precioAnterior: template.precioAnterior || '',
         nota: `Hasta agotar stock | ${storeName}`,
         tema: template.tema,
-        modelo: template.modelo
+        modelo: template.modelo,
+        animacionNivel: template.animacionNivel || 3
       });
     } else {
       setPromoDraft({
@@ -704,7 +706,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         precioAnterior: '',
         nota: `Hasta agotar stock | ${storeName}`,
         tema: 'orange',
-        modelo: 'inclinado'
+        modelo: 'inclinado',
+        animacionNivel: 3
       });
     }
     setPromoModalOpen(true);
@@ -721,7 +724,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
       precioAnterior: existing.precioAnterior || '',
       nota: existing.nota || `Hasta agotar stock | ${storeName}`,
       tema: existing.tema || 'orange',
-      modelo: existing.modelo || 'clasico'
+      modelo: existing.modelo || 'clasico',
+      animacionNivel: existing.animacionNivel || 3
     });
     setPromoModalOpen(true);
   };
@@ -2838,6 +2842,46 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                         >
                           <span className="text-xs font-black block text-white">{m.title}</span>
                           <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 4. Escala de Animación del Cartel (1 al 5) */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
+                      ✨ Intensidad de Animación del Cartel
+                    </label>
+                    <span className="text-[11px] font-black text-emerald-400">
+                      Nivel {promoDraft.animacionNivel || 3} / 5
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[
+                      { level: 1, label: '1', desc: 'Suave' },
+                      { level: 2, label: '2', desc: 'Media' },
+                      { level: 3, label: '3', desc: 'Fuerte' },
+                      { level: 4, label: '4', desc: 'Alta' },
+                      { level: 5, label: '5', desc: 'Máxima' }
+                    ].map((opt) => {
+                      const isSel = Number(promoDraft.animacionNivel || 3) === opt.level;
+                      return (
+                        <button
+                          key={opt.level}
+                          type="button"
+                          onClick={() => setPromoDraft({ ...promoDraft, animacionNivel: opt.level })}
+                          className={`py-2 px-1 rounded-xl border-2 transition text-center ${
+                            isSel
+                              ? 'bg-yellow-400 border-white text-black shadow-lg scale-105'
+                              : 'bg-gray-950/70 border-gray-800 text-gray-300 hover:border-gray-600'
+                          }`}
+                        >
+                          <span className="text-sm font-black block leading-none">{opt.label}</span>
+                          <span className={`text-[9px] font-bold block mt-0.5 ${isSel ? 'text-black' : 'text-gray-400'}`}>
+                            {opt.desc}
+                          </span>
                         </button>
                       );
                     })}

@@ -1262,9 +1262,11 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
     precioAnterior = '',
     nota = `Hasta agotar stock | ${storeName || 'Kiosko Belvedere'}`,
     tema = 'orange',
-    modelo = 'inclinado'
+    modelo = 'inclinado',
+    animacionNivel = 3
   } = promo;
 
+  const animLevel = Math.min(5, Math.max(1, Math.round(Number(animacionNivel) || 3)));
   const themeMeta = PROMO_THEMES.find((t) => t.id === tema) || PROMO_THEMES[5];
 
   const listItems = String(subtitulo || '')
@@ -1281,7 +1283,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
 
   return (
     <div
-      className={`w-full h-full relative overflow-hidden flex flex-col justify-between p-5 sm:p-8 pb-5 bg-gradient-to-br ${themeMeta.gradient} text-white select-none`}
+      className={`w-full h-full relative overflow-hidden flex flex-col justify-between p-5 sm:p-8 pb-5 bg-gradient-to-br ${themeMeta.gradient} text-white select-none promo-anim-${animLevel}`}
     >
       <SeasonalScenography tema={tema} />
 
@@ -1359,7 +1361,8 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
           )}
 
           {precio && (
-            <div className="relative mt-2 animate-float-price" style={{ transform: 'rotate(4deg)' }}>
+            <div className="relative mt-2 animate-float-price">
+              <div style={{ transform: 'rotate(4deg)' }}>
               {precioAnterior && (
                 <div className="mb-1 text-center">
                   <span className="inline-block bg-black/90 text-gray-300 line-through font-black text-xl sm:text-2xl px-5 py-0.5 rounded-full border-2 border-red-500">
@@ -1388,6 +1391,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
                 style={{ backgroundColor: '#ffea00', color: '#000000', border: '2px solid #ffffff' }}
               >
                 💥 ¡APROVECHÁ!
+              </div>
               </div>
             </div>
           )}

@@ -103,11 +103,36 @@
 /* High-performance, TV-optimized CSS Animations */
 @keyframes tvPulsePrice {
   0%, 100% {
-    transform: scale(1);
+    transform: scale(1) translateZ(0);
   }
   50% {
-    transform: scale(1.03);
+    transform: scale(1.12) translateZ(0);
   }
+}
+
+@keyframes tvPulseLevel1 {
+  0%, 100% { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.03) translateZ(0); }
+}
+
+@keyframes tvPulseLevel2 {
+  0%, 100% { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.07) translateZ(0); }
+}
+
+@keyframes tvPulseLevel3 {
+  0%, 100% { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.12) translateZ(0); }
+}
+
+@keyframes tvPulseLevel4 {
+  0%, 100% { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.17) translateZ(0); }
+}
+
+@keyframes tvPulseLevel5 {
+  0%, 100% { transform: scale(1) translateZ(0); }
+  50% { transform: scale(1.24) translateZ(0); }
 }
 
 @keyframes tvMarquee {
@@ -129,9 +154,29 @@
 }
 
 .animate-float-price {
-  animation: tvPulsePrice 2.5s ease-in-out infinite;
+  animation: tvPulseLevel3 2.1s ease-in-out infinite;
   will-change: transform;
   backface-visibility: hidden;
+}
+
+.promo-anim-1 .animate-float-price {
+  animation: tvPulseLevel1 2.8s ease-in-out infinite;
+}
+
+.promo-anim-2 .animate-float-price {
+  animation: tvPulseLevel2 2.4s ease-in-out infinite;
+}
+
+.promo-anim-3 .animate-float-price {
+  animation: tvPulseLevel3 2.1s ease-in-out infinite;
+}
+
+.promo-anim-4 .animate-float-price {
+  animation: tvPulseLevel4 1.8s ease-in-out infinite;
+}
+
+.promo-anim-5 .animate-float-price {
+  animation: tvPulseLevel5 1.5s ease-in-out infinite;
 }
 
 .animate-pulse-glow {
@@ -314,7 +359,6 @@
 }
 
 .tv-performance-mode .animate-float-price {
-  animation-duration: 3.5s;
   will-change: transform;
   backface-visibility: hidden;
 }

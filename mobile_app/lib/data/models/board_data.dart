@@ -10,6 +10,7 @@ class PromoItem {
     required this.tema,
     required this.modelo,
     required this.active,
+    this.animacionNivel = 3,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class PromoItem {
   final String tema;
   final String modelo;
   final bool active;
+  final int animacionNivel;
 
   factory PromoItem.empty() {
     return PromoItem(
@@ -35,10 +37,12 @@ class PromoItem {
       tema: 'orange',
       modelo: 'inclinado',
       active: true,
+      animacionNivel: 3,
     );
   }
 
   factory PromoItem.fromJson(Map<String, dynamic> json) {
+    final rawAnim = (json['animacionNivel'] as num?)?.round() ?? 3;
     return PromoItem(
       id: (json['id'] ?? 'promo-${DateTime.now().millisecondsSinceEpoch}')
           .toString(),
@@ -51,6 +55,7 @@ class PromoItem {
       tema: (json['tema'] ?? 'orange').toString(),
       modelo: (json['modelo'] ?? 'inclinado').toString(),
       active: json['active'] != false,
+      animacionNivel: rawAnim.clamp(1, 5),
     );
   }
 
@@ -66,6 +71,7 @@ class PromoItem {
       'tema': tema,
       'modelo': modelo,
       'active': active,
+      'animacionNivel': animacionNivel.clamp(1, 5),
     };
   }
 
@@ -80,6 +86,7 @@ class PromoItem {
     String? tema,
     String? modelo,
     bool? active,
+    int? animacionNivel,
   }) {
     return PromoItem(
       id: id ?? this.id,
@@ -92,6 +99,7 @@ class PromoItem {
       tema: tema ?? this.tema,
       modelo: modelo ?? this.modelo,
       active: active ?? this.active,
+      animacionNivel: (animacionNivel ?? this.animacionNivel).clamp(1, 5),
     );
   }
 }

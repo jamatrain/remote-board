@@ -248,6 +248,97 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                       onChanged: (v) =>
                           setState(() => _draft = _draft.copyWith(nota: v)),
                     ),
+                    const SizedBox(height: 14),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'INTENSIDAD DE ANIMACIÓN (1 AL 5)',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.gold,
+                          ),
+                        ),
+                        Text(
+                          'Nivel ${_draft.animacionNivel} / 5',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.emerald,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final (lvl, lbl) in const [
+                          (1, 'Suave'),
+                          (2, 'Media'),
+                          (3, 'Fuerte'),
+                          (4, 'Alta'),
+                          (5, 'Máx.'),
+                        ])
+                          Expanded(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2.5),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => setState(
+                                  () => _draft = _draft.copyWith(
+                                    animacionNivel: lvl,
+                                  ),
+                                ),
+                                child: Container(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _draft.animacionNivel == lvl
+                                        ? AppTheme.gold
+                                        : const Color(0xFF0B1120),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _draft.animacionNivel == lvl
+                                          ? Colors.white
+                                          : Colors.white24,
+                                      width: _draft.animacionNivel == lvl
+                                          ? 1.8
+                                          : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        '$lvl',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w900,
+                                          color: _draft.animacionNivel == lvl
+                                              ? Colors.black
+                                              : Colors.white,
+                                        ),
+                                      ),
+                                      Text(
+                                        lbl,
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _draft.animacionNivel == lvl
+                                              ? Colors.black87
+                                              : Colors.white60,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 10),
 
                     SwitchListTile(
@@ -324,14 +415,35 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
     super.dispose();
   }
 
+  double _pulseScaleForLevel(int level, double t) {
+    final maxDelta = switch (level.clamp(1, 5)) {
+      1 => 0.03,
+      2 => 0.07,
+      3 => 0.12,
+      4 => 0.17,
+      _ => 0.24,
+    };
+    final speedCycles = switch (level.clamp(1, 5)) {
+      1 => 2.0,
+      2 => 2.5,
+      3 => 3.0,
+      4 => 3.5,
+      _ => 4.0,
+    };
+    final wave = 0.5 + 0.5 * math.sin(t * 2 * math.pi * speedCycles);
+    return 1.0 + maxDelta * wave;
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = widget.draft;
     final themeMeta = widget.themeMeta;
     final isSplit = draft.modelo == 'dividido';
+    final isList = draft.modelo == 'lista';
     final isTilted = draft.modelo == 'inclinado';
     final isShowcase = draft.modelo == 'vitrina';
     final isUrgent = draft.modelo == 'urgencia';
+    final isClassic = draft.modelo == 'clasico';
 
     return AspectRatio(
       aspectRatio: 16 / 9,
@@ -361,23 +473,50 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
                 );
               },
             ),
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: themeMeta.accent.withValues(alpha: isShowcase ? 0.95 : 0.7),
-                  width: isShowcase ? 2.4 : 1.5,
-                ),
-              ),
-              padding: const EdgeInsets.all(14),
-              child: isSplit
-                  ? _buildSplitLayout(draft, themeMeta)
-                  : _buildStandardLayout(
-                      draft,
-                      themeMeta,
-                      isTilted: isTilted,
-                      isUrgent: isUrgent,
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final pulseScale = _pulseScaleForLevel(
+                  draft.animacionNivel,
+                  _controller.value,
+                );
+                return Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: themeMeta.accent
+                          .withValues(alpha: isShowcase ? 0.95 : 0.7),
+                      width: isShowcase ? 3.0 : 1.5,
                     ),
+                  ),
+                  padding: EdgeInsets.all(isShowcase ? 10 : 14),
+                  child: Container(
+                    decoration: isShowcase
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              width: 1,
+                            ),
+                            color: Colors.black.withValues(alpha: 0.2),
+                          )
+                        : null,
+                    padding: isShowcase ? const EdgeInsets.all(8) : null,
+                    child: isSplit
+                        ? _buildSplitLayout(draft, themeMeta, pulseScale)
+                        : isList
+                            ? _buildListLayout(draft, themeMeta, pulseScale)
+                            : _buildStandardLayout(
+                                draft,
+                                themeMeta,
+                                pulseScale: pulseScale,
+                                isTilted: isTilted,
+                                isUrgent: isUrgent,
+                                isCentered: isClassic || isShowcase,
+                              ),
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -385,14 +524,108 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
     );
   }
 
+  Widget _buildListLayout(
+    PromoItem draft,
+    PromoThemeMeta themeMeta,
+    double pulseScale,
+  ) {
+    final items = draft.subtitulo
+        .split(RegExp(r'\||\n'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(3)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                draft.titulo.isEmpty ? 'MENÚ / COMBO DEL DÍA' : draft.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Transform.scale(
+              scale: pulseScale,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: themeMeta.accent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  draft.precio.isEmpty ? r'$ 0' : draft.precio,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in items.isEmpty
+                  ? ['Separar ítems con | o Enter']
+                  : items)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1.5),
+                  child: Text(
+                    '★ $item',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (draft.nota.isNotEmpty)
+          Text(
+            draft.nota,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.8),
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildStandardLayout(
     PromoItem draft,
     PromoThemeMeta themeMeta, {
+    required double pulseScale,
     required bool isTilted,
     required bool isUrgent,
+    required bool isCentered,
   }) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          isCentered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -429,6 +662,7 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
         const Spacer(),
         Text(
           draft.titulo.isEmpty ? 'TÍTULO DE TU OFERTA' : draft.titulo,
+          textAlign: isCentered ? TextAlign.center : TextAlign.start,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -449,6 +683,7 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
           const SizedBox(height: 3),
           Text(
             draft.subtitulo,
+            textAlign: isCentered ? TextAlign.center : TextAlign.start,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -460,42 +695,53 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
         ],
         const Spacer(),
         Row(
+          mainAxisAlignment: isCentered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (draft.precioAnterior.isNotEmpty) ...[
               Text(
-                draft.precioAnterior,
+                isUrgent ? 'ANTES ${draft.precioAnterior}' : draft.precioAnterior,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.78),
+                  fontSize: 12,
                   decoration: TextDecoration.lineThrough,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(width: 8),
             ],
-            Transform.rotate(
-              angle: isTilted ? -0.03 : 0,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: themeMeta.accent, width: 1.5),
-                ),
-                child: Text(
-                  draft.precio.isEmpty ? r'$ 0' : draft.precio,
-                  style: TextStyle(
-                    color: themeMeta.accent,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
+            Transform.scale(
+              scale: pulseScale,
+              child: Transform.rotate(
+                angle: isTilted ? -0.03 : 0,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isUrgent
+                        ? const Color(0xFFFACC15)
+                        : Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isUrgent ? Colors.white : themeMeta.accent,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Text(
+                    draft.precio.isEmpty ? r'$ 0' : draft.precio,
+                    style: TextStyle(
+                      color: isUrgent ? Colors.black : themeMeta.accent,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
               ),
             ),
-            const Spacer(),
-            if (draft.nota.isNotEmpty)
+            if (!isCentered) const Spacer(),
+            if (!isCentered && draft.nota.isNotEmpty)
               Flexible(
                 child: Text(
                   draft.nota,
@@ -514,7 +760,11 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
     );
   }
 
-  Widget _buildSplitLayout(PromoItem draft, PromoThemeMeta themeMeta) {
+  Widget _buildSplitLayout(
+    PromoItem draft,
+    PromoThemeMeta themeMeta,
+    double pulseScale,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -569,37 +819,40 @@ class _AnimatedPromoPreviewState extends State<_AnimatedPromoPreview>
         const SizedBox(width: 10),
         Expanded(
           flex: 2,
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.42),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: themeMeta.accent, width: 1.5),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (draft.precioAnterior.isNotEmpty)
-                  Text(
-                    draft.precioAnterior,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.65),
-                      fontSize: 11.5,
-                      decoration: TextDecoration.lineThrough,
+          child: Transform.scale(
+            scale: pulseScale,
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.42),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: themeMeta.accent, width: 1.5),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (draft.precioAnterior.isNotEmpty)
+                    Text(
+                      draft.precioAnterior,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 11.5,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      draft.precio.isEmpty ? r'$ 0' : draft.precio,
+                      style: TextStyle(
+                        color: themeMeta.accent,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    draft.precio.isEmpty ? r'$ 0' : draft.precio,
-                    style: TextStyle(
-                      color: themeMeta.accent,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
