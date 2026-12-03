@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import { Tv, KeyRound, CheckCircle2, AlertCircle, ArrowRight, Store } from 'lucide-react';
-import { getStoreAdminPath } from '../utils/storeContext';
+import { getStoreAdminPath, getPinStorageKey } from '../utils/storeContext';
 
 export function MobilePairingView({ tvId: initialTvId = '' }) {
   const [tvId, setTvId] = useState(initialTvId);
-  const [pin, setPin] = useState('');
+  const [pin, setPin] = useState(() => {
+    try {
+      const saved = localStorage.getItem('kb_admin_pin') || '';
+      return /^\d{4}$/.test(saved) ? saved : '';
+    } catch {
+      return '';
+    }
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successStore, setSuccessStore] = useState(null);
@@ -30,6 +37,11 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
       });
       const data = await res.json();
       if (data.success && data.storeSlug) {
+        try {
+          localStorage.setItem(getPinStorageKey(data.storeSlug), pin.trim());
+        } catch {
+          // ignore
+        }
         setSuccessStore({
           slug: data.storeSlug,
           name: data.storeName || data.storeSlug

@@ -68,35 +68,45 @@ export const PAYMENT_METHODS_CATALOG = [
 
 function BrandVectorLogo({ id, large = false }) {
   const svgStyle = large
-    ? { width: '176px', height: '58px', display: 'block' }
-    : { width: '148px', height: '54px', display: 'block' };
+    ? { width: '188px', height: '58px', display: 'block' }
+    : { width: '154px', height: '56px', display: 'block' };
 
   switch (id) {
     case 'mercadoPago':
       return (
-        <svg viewBox="0 0 240 76" style={svgStyle}>
-          <rect x="2" y="4" width="236" height="68" rx="16" fill="#009EE3" />
-          {/* Emblema ovalado Mercado Pago */}
-          <ellipse cx="46" cy="38" rx="28" ry="19" fill="#FFFFFF" stroke="#002B5C" strokeWidth="2.5" />
+        <svg viewBox="0 0 250 76" style={svgStyle}>
+          <rect x="1" y="2" width="248" height="72" rx="14" fill="#FFFFFF" />
+          {/* Óvalo oficial Mercado Pago (celeste + apretón de manos azul marino) */}
+          <ellipse cx="44" cy="38" rx="31" ry="22" fill="#009EE3" />
+          <ellipse cx="44" cy="38" rx="26" ry="17" fill="#FFFFFF" />
           <path
-            d="M 27,38 C 33,29 41,29 47,35 C 52,29 59,30 65,38"
+            d="M 24,36 C 30,27 39,27 45,33 C 50,28 57,28 64,36"
             fill="none"
             stroke="#009EE3"
             strokeWidth="4.2"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
-            d="M 32,43 C 40,49 52,49 60,42"
+            d="M 29,42 C 37,48 50,48 59,41"
             fill="none"
-            stroke="#002B5C"
+            stroke="#2D3277"
             strokeWidth="3.6"
             strokeLinecap="round"
+          />
+          <path
+            d="M 35,38 L 41,42 L 48,37 L 53,41"
+            fill="none"
+            stroke="#2D3277"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <text
             x="84"
             y="34"
-            fill="#FFFFFF"
-            fontSize="20"
+            fill="#2D3277"
+            fontSize="22"
             fontWeight="800"
             fontFamily="Montserrat, Arial, sans-serif"
             letterSpacing="-0.5"
@@ -106,7 +116,7 @@ function BrandVectorLogo({ id, large = false }) {
           <text
             x="84"
             y="57"
-            fill="#FFE600"
+            fill="#009EE3"
             fontSize="24"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
@@ -120,15 +130,15 @@ function BrandVectorLogo({ id, large = false }) {
     case 'visa':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#1434CB" />
-          <rect x="4" y="56" width="212" height="15" rx="0" fill="#F7B600" />
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="none" stroke="#1E40AF" strokeWidth="2" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2" />
+          {/* Oficial VISA Wordmark: azul #1A1F71 + ala dorada #F7B600 en la V */}
+          <polygon points="32,20 53,20 45,32 38,24" fill="#F7B600" />
           <text
-            x="110"
-            y="45"
+            x="114"
+            y="54"
             textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="36"
+            fill="#1A1F71"
+            fontSize="44"
             fontWeight="900"
             fontStyle="italic"
             fontFamily="Montserrat, Arial, sans-serif"
@@ -136,28 +146,30 @@ function BrandVectorLogo({ id, large = false }) {
           >
             VISA
           </text>
+          <rect x="26" y="61" width="168" height="4" rx="2" fill="#F7B600" />
         </svg>
       );
 
     case 'mastercard':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#111827" />
-          <circle cx="92" cy="31" r="19" fill="#EB001B" />
-          <circle cx="128" cy="31" r="19" fill="#F79E1B" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2" />
+          {/* Círculos oficiales Mastercard (#EB001B, #F79E1B, intersección #FF5F00) */}
+          <circle cx="91" cy="31" r="20" fill="#EB001B" />
+          <circle cx="129" cy="31" r="20" fill="#F79E1B" />
           <path
-            d="M 110,16.5 A 19,19 0 0,1 110,45.5 A 19,19 0 0,1 110,16.5 Z"
+            d="M 110,15.3 A 20,20 0 0,1 110,46.7 A 20,20 0 0,1 110,15.3 Z"
             fill="#FF5F00"
           />
           <text
             x="110"
-            y="63"
+            y="64"
             textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="13.5"
+            fill="#111827"
+            fontSize="14.5"
             fontWeight="800"
             fontFamily="Montserrat, Arial, sans-serif"
-            letterSpacing="0.8"
+            letterSpacing="0.4"
           >
             mastercard
           </text>
@@ -167,18 +179,16 @@ function BrandVectorLogo({ id, large = false }) {
     case 'debito':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#0F172A" stroke="#38BDF8" strokeWidth="3" />
-          {/* Chip EMV */}
-          <rect x="20" y="24" width="28" height="22" rx="4" fill="#FACC15" stroke="#B45309" strokeWidth="1.5" />
-          <line x1="20" y1="35" x2="48" y2="35" stroke="#92400E" strokeWidth="1.5" />
-          <line x1="34" y1="24" x2="34" y2="46" stroke="#92400E" strokeWidth="1.5" />
-          {/* Contactless */}
-          <path d="M 58,29 Q 63,35 58,41" fill="none" stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" />
-          <path d="M 64,25 Q 72,35 64,45" fill="none" stroke="#38BDF8" strokeWidth="2.5" strokeLinecap="round" />
-          <text x="84" y="32" fill="#7DD3FC" fontSize="12" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#0F172A" />
+          <rect x="16" y="22" width="30" height="22" rx="4" fill="#FACC15" stroke="#B45309" strokeWidth="1.5" />
+          <line x1="16" y1="33" x2="46" y2="33" stroke="#92400E" strokeWidth="1.5" />
+          <line x1="31" y1="22" x2="31" y2="44" stroke="#92400E" strokeWidth="1.5" />
+          <path d="M 55,28 Q 60,33 55,38" fill="none" stroke="#38BDF8" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M 61,24 Q 69,33 61,42" fill="none" stroke="#38BDF8" strokeWidth="2.6" strokeLinecap="round" />
+          <text x="80" y="31" fill="#7DD3FC" fontSize="11.5" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif" letterSpacing="1">
             TARJETA
           </text>
-          <text x="84" y="54" fill="#FFFFFF" fontSize="24" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
+          <text x="80" y="54" fill="#FFFFFF" fontSize="24" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
             DÉBITO
           </text>
         </svg>
@@ -187,10 +197,10 @@ function BrandVectorLogo({ id, large = false }) {
     case 'credito':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#1E1B4B" stroke="#FACC15" strokeWidth="3" />
-          <rect x="4" y="15" width="212" height="10" fill="#FACC15" />
-          <rect x="20" y="36" width="24" height="17" rx="3" fill="#FDE047" />
-          <text x="56" y="53" fill="#FFFFFF" fontSize="24" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#1E1B4B" />
+          <rect x="2" y="13" width="216" height="10" fill="#FACC15" />
+          <rect x="18" y="34" width="26" height="18" rx="3" fill="#FDE047" />
+          <text x="55" y="52" fill="#FFFFFF" fontSize="24" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
             CRÉDITO
           </text>
         </svg>
@@ -199,15 +209,14 @@ function BrandVectorLogo({ id, large = false }) {
     case 'oca':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#005DAA" />
-          <rect x="4" y="56" width="140" height="15" fill="#009EE3" />
-          <rect x="144" y="56" width="72" height="15" fill="#EF4444" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#005DAA" />
+          <path d="M 2,56 Q 110,46 218,58 L 218,73 L 2,73 Z" fill="#E30613" />
           <text
             x="110"
             y="45"
             textAnchor="middle"
             fill="#FFFFFF"
-            fontSize="36"
+            fontSize="38"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
             letterSpacing="4"
@@ -220,11 +229,20 @@ function BrandVectorLogo({ id, large = false }) {
     case 'brou':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#003B73" stroke="#FACC15" strokeWidth="2.5" />
-          <circle cx="40" cy="38" r="15" fill="#FACC15" />
-          <circle cx="40" cy="38" r="9" fill="#003B73" />
-          <circle cx="40" cy="38" r="5" fill="#FACC15" />
-          <text x="68" y="39" fill="#FFFFFF" fontSize="24" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#003876" />
+          {/* Sol de Mayo dorado simplificado oficial BROU */}
+          <g transform="translate(38, 38)">
+            <circle cx="0" cy="0" r="10" fill="#F2A900" />
+            <line x1="0" y1="-17" x2="0" y2="-12" stroke="#F2A900" strokeWidth="3" strokeLinecap="round" />
+            <line x1="0" y1="12" x2="0" y2="17" stroke="#F2A900" strokeWidth="3" strokeLinecap="round" />
+            <line x1="-17" y1="0" x2="-12" y2="0" stroke="#F2A900" strokeWidth="3" strokeLinecap="round" />
+            <line x1="12" y1="0" x2="17" y2="0" stroke="#F2A900" strokeWidth="3" strokeLinecap="round" />
+            <line x1="-12" y1="-12" x2="-8.5" y2="-8.5" stroke="#F2A900" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="8.5" y1="8.5" x2="12" y2="12" stroke="#F2A900" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="12" y1="-12" x2="8.5" y2="-8.5" stroke="#F2A900" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="-8.5" y1="8.5" x2="-12" y2="12" stroke="#F2A900" strokeWidth="2.8" strokeLinecap="round" />
+          </g>
+          <text x="68" y="39" fill="#FFFFFF" fontSize="25" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif" letterSpacing="1">
             BROU
           </text>
           <text x="68" y="56" fill="#FDE047" fontSize="13" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
@@ -236,13 +254,14 @@ function BrandVectorLogo({ id, large = false }) {
     case 'anda':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#15803D" stroke="#86EFAC" strokeWidth="2.5" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#00853E" />
+          <rect x="2" y="59" width="216" height="14" fill="#005C2B" />
           <text
             x="110"
-            y="48"
+            y="47"
             textAnchor="middle"
             fill="#FFFFFF"
-            fontSize="34"
+            fontSize="36"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
             letterSpacing="3"
@@ -255,16 +274,17 @@ function BrandVectorLogo({ id, large = false }) {
     case 'cabal':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#0369A1" stroke="#38BDF8" strokeWidth="2.5" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#004B8D" />
+          <path d="M 2,52 Q 110,66 218,46 L 218,73 L 2,73 Z" fill="#00AEEF" />
           <text
             x="110"
-            y="48"
+            y="45"
             textAnchor="middle"
             fill="#FFFFFF"
-            fontSize="32"
+            fontSize="33"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
-            letterSpacing="2"
+            letterSpacing="2.5"
           >
             CABAL
           </text>
@@ -275,14 +295,14 @@ function BrandVectorLogo({ id, large = false }) {
     default:
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="4" y="5" width="212" height="66" rx="12" fill="#047857" stroke="#6EE7B7" strokeWidth="2.5" />
-          <circle cx="42" cy="38" r="17" fill="#FDE047" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#047857" />
+          <circle cx="42" cy="38" r="18" fill="#FDE047" />
           <text
             x="42"
             y="46"
             textAnchor="middle"
             fill="#064E3B"
-            fontSize="24"
+            fontSize="25"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
           >

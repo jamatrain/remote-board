@@ -290,25 +290,31 @@
 
 /* =========================================================================
    MODO ALTO RENDIMIENTO PARA ANDROID TV BOX (MXQ Pro / WebView GPU limitada)
-   Mantiene las animaciones vivas (nieve, luces, adornos, marquee, pulso)
-   aceleradas en GPU (translate3d / opacity) y desactiva solo los filtros
-   costosos en CPU (sunburst gigante rotando y backdrop-blur).
+   Los WebView antiguos re-rasterizan en CPU cualquier <g> animado dentro de
+   un <svg> 1280x720 (causando tirones en Navidad/Halloween). Por eso pausamos
+   solo las animaciones internas de <svg> y dejamos fluidas en GPU las capas
+   HTML (banners marquee, pulso de precio y barra de progreso).
    ========================================================================= */
-.tv-performance-mode .animate-spin-slow {
+.tv-performance-mode .animate-spin-slow,
+.tv-performance-mode svg .animate-snow-1,
+.tv-performance-mode svg .animate-snow-2,
+.tv-performance-mode svg .animate-snow-3,
+.tv-performance-mode svg .animate-ornament-sway,
+.tv-performance-mode svg .animate-ornament-sway-alt,
+.tv-performance-mode svg .animate-bat-float,
+.tv-performance-mode svg .animate-twinkle,
+.tv-performance-mode svg .animate-twinkle-delayed {
   animation: none !important;
 }
 
-.tv-performance-mode .animate-snow-3 {
-  display: none;
+.tv-performance-mode .animate-marquee {
+  animation-duration: 32s;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
-.tv-performance-mode .animate-marquee,
-.tv-performance-mode .animate-float-price,
-.tv-performance-mode .animate-snow-1,
-.tv-performance-mode .animate-snow-2,
-.tv-performance-mode .animate-ornament-sway,
-.tv-performance-mode .animate-ornament-sway-alt,
-.tv-performance-mode .animate-bat-float {
+.tv-performance-mode .animate-float-price {
+  animation-duration: 3.5s;
   will-change: transform;
   backface-visibility: hidden;
 }

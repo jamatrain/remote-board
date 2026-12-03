@@ -34,7 +34,9 @@ import {
   HardDrive,
   CheckCircle2,
   Smartphone,
-  CreditCard
+  CreditCard,
+  QrCode,
+  Unlink
 } from 'lucide-react';
 import { syncWithLaBancaClient } from '../utils/labancaClient';
 import { PromoLivePreview } from './common/PromoLivePreview';
@@ -137,6 +139,12 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   const [newPinInput, setNewPinInput] = useState('');
   const [changePinSuccess, setChangePinSuccess] = useState(false);
 
+  // Modal de Vinculación de Android TV (QR / Código TV) — Paridad iOS/Android
+  const [pairTvModalOpen, setPairTvModalOpen] = useState(false);
+  const [pairTvCodeInput, setPairTvCodeInput] = useState('');
+  const [pairTvLoading, setPairTvLoading] = useState(false);
+  const [pairTvFeedback, setPairTvFeedback] = useState(null);
+
   // Popup Modal for Adding/Editing Kiosko Belvedere Promotions
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [editingPromoIndex, setEditingPromoIndex] = useState(null);
@@ -162,6 +170,67 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
       return '';
     }
   });
+
+  const handlePairTvSubmit = async (e) => {
+    if (e) e.preventDefault();
+    const raw = pairTvCodeInput.trim();
+    if (!raw) {
+      setPairTvFeedback({ ok: false, msg: 'Ingresá el Código TV que aparece en la pantalla del televisor.' });
+      return;
+    }
+    let cleanTvId = raw.toUpperCase();
+    try {
+      if (raw.includes('tv=')) {
+        const parsed = new URL(raw.startsWith('http') ? raw : `https://x.local/${raw.replace(/^\/+/, '')}`);
+        const param = parsed.searchParams.get('tv') || parsed.searchParams.get('pair');
+        if (param) cleanTvId = param.trim().toUpperCase();
+      }
+    } catch {
+      // usar texto directo
+    }
+
+    setPairTvLoading(true);
+    setPairTvFeedback(null);
+    try {
+      const res = await fetch('/api/tv/pair-confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tvId: cleanTvId,
+          pin: String(pin || '').trim(),
+          storeSlug
+        })
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setPairTvFeedback({
+          ok: true,
+          msg: `¡Televisor (${cleanTvId}) vinculado a ${json.storeName || storeName}!`
+        });
+        setPairTvCodeInput('');
+      } else {
+        setPairTvFeedback({
+          ok: false,
+          msg: json.error || 'Código de pantalla inválido o expirado.'
+        });
+      }
+    } catch {
+      setPairTvFeedback({ ok: false, msg: 'Error de conexión con el servidor.' });
+    } finally {
+      setPairTvLoading(false);
+    }
+  };
+
+  const handleUnpairTv = async () => {
+    if (
+      !confirm(
+        '¿Desvincular el televisor? La pantalla Android TV dejará de mostrar este comercio y volverá al código QR de vinculación.'
+      )
+    ) {
+      return;
+    }
+    await sendTvControl('unpair');
+  };
 
   const handleVerifyPin = async (e) => {
     if (e) e.preventDefault();
@@ -846,15 +915,18 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             <span>PIN</span>
           </button>
 
-          {/* Botón Copiar Link TV */}
+          {/* Botón Vincular TV (QR / Código) */}
           <button
             type="button"
-            onClick={copyTvLink}
-            className="h-8 px-2.5 sm:px-3 bg-gray-800/90 hover:bg-gray-700 active:bg-gray-750 text-gray-200 rounded-lg text-xs font-bold transition shadow-sm border border-gray-700 flex items-center justify-center gap-1"
-            title="Copiar URL para el TV"
+            onClick={() => {
+              setPairTvFeedback(null);
+              setPairTvModalOpen(true);
+            }}
+            className="h-8 px-2.5 sm:px-3 bg-gray-800/90 hover:bg-gray-700 active:bg-gray-750 text-yellow-300 rounded-lg text-xs font-bold transition shadow-sm border border-yellow-500/30 flex items-center justify-center gap-1"
+            title="Vincular Android TV por QR o Código"
           >
-            {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" /> : <Copy className="w-3.5 h-3.5 text-yellow-400 flex-shrink-0" />}
-            <span>{copiedLink ? '¡Copiado!' : 'Link TV'}</span>
+            <QrCode className="w-3.5 h-3.5 text-yellow-400 flex-shrink-0" />
+            <span>Vincular TV</span>
           </button>
 
           {/* Botón Ver TV */}
@@ -1107,15 +1179,15 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               <span>Guardar y Recargar TV</span>
             </button>
 
-            {/* Botón Lanzar Fully Kiosk en Android TV Box */}
+            {/* Botón Desvincular Android TV (Volver al QR) */}
             <button
               type="button"
-              onClick={() => launchFullyKioskOnTv()}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 active:scale-95 text-white rounded-xl text-xs font-black transition border border-blue-400/40 shadow-sm"
-              title="Abrir o traer al frente la aplicación Fully Kiosk en la Android TV Box"
+              onClick={() => handleUnpairTv()}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-red-950/70 hover:bg-red-900/80 active:scale-95 text-red-200 rounded-xl text-xs font-black transition border border-red-500/40 shadow-sm"
+              title="Desvincular la pantalla Android TV para volver al código QR"
             >
-              <Smartphone className="w-3.5 h-3.5 text-yellow-300" />
-              <span>{tvBoxIp ? `Lanzar Kiosk (${tvBoxIp})` : '🚀 Lanzar Kiosk en TV'}</span>
+              <Unlink className="w-3.5 h-3.5 text-red-400" />
+              <span>Desvincular TV (QR)</span>
             </button>
           </div>
         </section>
@@ -2435,52 +2507,47 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               />
             </div>
 
-            {/* SECCIÓN ANDROID TV BOX / FULLY KIOSK REMOTE ADMIN */}
-            <div className="flex flex-col gap-3 bg-gradient-to-br from-gray-950 via-slate-900 to-blue-950/40 p-4 rounded-xl border border-blue-500/30 shadow-lg">
+            {/* SECCIÓN VINCULACIÓN ANDROID TV (QR / CÓDIGO / DESVINCULAR) */}
+            <div className="flex flex-col gap-3 bg-gradient-to-br from-gray-950 via-slate-900 to-blue-950/40 p-4 rounded-xl border border-yellow-500/30 shadow-lg">
               <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-blue-400" />
+                  <QrCode className="w-4 h-4 text-yellow-400" />
                   <span className="text-xs font-black text-white uppercase tracking-wider">
-                    Lanzador Remoto Android TV Box (Fully Kiosk)
+                    Vinculación Android TV (QR / Código)
                   </span>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">
-                  Puerto 2323
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                  {tvSyncInfo?.connectedTvs > 0
+                    ? `🟢 ${tvSyncInfo.connectedTvs} TV online`
+                    : 'Listo para vincular'}
                 </span>
               </div>
 
               <p className="text-xs text-gray-300 leading-relaxed">
-                Permite que este celular despierte o abra la cartelería directamente en la Android TV Box a través de tu Wi-Fi local sin tocar el control remoto.
+                Vinculá tu pantalla <strong>Remote Board TV</strong> escaneando el QR con la cámara de tu iPhone o ingresando el Código TV que aparece en pantalla. También podés desvincularla remotamente para volver al QR.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                <div className="flex-1 flex items-center bg-gray-900 border border-gray-700 rounded-xl px-3 py-2">
-                  <span className="text-xs text-gray-400 mr-2 font-mono whitespace-nowrap">IP TV Box:</span>
-                  <input
-                    type="text"
-                    value={tvBoxIp}
-                    onChange={(e) => {
-                      const val = e.target.value.trim();
-                      setTvBoxIp(val);
-                      localStorage.setItem(tvBoxIpKey, val);
-                    }}
-                    placeholder="Ej: 192.168.1.50"
-                    className="w-full bg-transparent text-white font-mono text-xs focus:outline-none placeholder-gray-600"
-                  />
-                </div>
                 <button
                   type="button"
-                  onClick={() => launchFullyKioskOnTv()}
-                  className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-black shadow transition active:scale-95 flex items-center justify-center gap-1.5"
+                  onClick={() => {
+                    setPairTvFeedback(null);
+                    setPairTvModalOpen(true);
+                  }}
+                  className="flex-1 px-4 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-black rounded-xl text-xs font-black shadow transition active:scale-95 flex items-center justify-center gap-1.5"
                 >
-                  <Smartphone className="w-3.5 h-3.5 text-yellow-300" />
-                  <span>Probar Lanzar</span>
+                  <QrCode className="w-4 h-4" />
+                  <span>Vincular TV con Código / QR</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUnpairTv()}
+                  className="flex-1 px-4 py-2.5 bg-red-950/80 hover:bg-red-900 text-red-200 rounded-xl text-xs font-black border border-red-500/40 shadow transition active:scale-95 flex items-center justify-center gap-1.5"
+                >
+                  <Unlink className="w-4 h-4 text-red-400" />
+                  <span>Desvincular TV (Volver al QR)</span>
                 </button>
               </div>
-
-              <span className="text-[10px] text-gray-400">
-                💡 Recordá en Fully Kiosk en la TV Box: <em>Settings ➡️ Remote Administration ➡️ Enable Remote Admin (Password: 4355)</em>.
-              </span>
             </div>
           </div>
         )}
@@ -2904,6 +2971,76 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Vincular Android TV (Código TV / Guía QR iOS) */}
+      {pairTvModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-gray-900 border border-yellow-500/40 rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-800 pb-3 mb-4">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-base font-black text-white">Vincular Televisor</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPairTvModalOpen(false)}
+                className="text-gray-400 hover:text-white text-sm font-bold px-2 py-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-300 leading-relaxed mb-4">
+              Ingresá el <strong>Código TV</strong> que figura arriba a la derecha en la pantalla de tu televisor para vincularlo directo a <strong className="text-yellow-300">{storeName}</strong> (sin volver a escribir tu PIN).
+            </p>
+
+            <form onSubmit={handlePairTvSubmit} className="space-y-3">
+              <input
+                type="text"
+                value={pairTvCodeInput}
+                onChange={(e) => setPairTvCodeInput(e.target.value.toUpperCase())}
+                placeholder="EJ: AB12CD"
+                maxLength={12}
+                autoFocus
+                className="w-full bg-gray-950 border border-gray-700 focus:border-yellow-400 rounded-xl px-4 py-3 text-center font-mono text-2xl font-black text-yellow-400 tracking-widest uppercase outline-none"
+              />
+
+              {pairTvFeedback && (
+                <div
+                  className={`text-xs font-bold p-3 rounded-xl border ${
+                    pairTvFeedback.ok
+                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
+                      : 'bg-red-950/60 border-red-500/50 text-red-300'
+                  }`}
+                >
+                  {pairTvFeedback.msg}
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPairTvModalOpen(false)}
+                  className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={pairTvLoading || !pairTvCodeInput.trim()}
+                  className="flex-1 py-2.5 px-4 bg-gradient-to-r from-yellow-400 to-amber-500 disabled:opacity-50 text-black font-black text-xs rounded-xl shadow-lg active:scale-95 transition"
+                >
+                  {pairTvLoading ? 'Vinculando...' : 'Vincular Pantalla Ahora'}
+                </button>
+              </div>
+            </form>
+
+            <div className="mt-4 pt-3 border-t border-gray-800 text-[11px] text-gray-400 leading-relaxed">
+              📱 <strong>En iPhone (iOS):</strong> también podés apuntar directamente con la app <strong>Cámara</strong> de tu iPhone al QR del televisor y tocar el enlace amarillo que aparece en pantalla.
+            </div>
           </div>
         </div>
       )}
