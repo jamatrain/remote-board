@@ -162,6 +162,25 @@ class StoreOwnerViewModel extends ChangeNotifier {
     }
   }
 
+  Future<String?> pairTv(String tvId) async {
+    _isSaving = true;
+    notifyListeners();
+    try {
+      await repository.pairTv(tvId);
+      _tvStatus = await repository.loadTvStatus();
+      return null;
+    } catch (e) {
+      return e.toString();
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> unpairTv() async {
+    return sendTvControl('unpair');
+  }
+
   Future<String> syncLaBanca() async {
     _isSaving = true;
     notifyListeners();

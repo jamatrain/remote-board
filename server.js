@@ -269,13 +269,22 @@ app.get('/api/tv/pair-status', (req, res) => {
 });
 
 app.post('/api/tv/pair-confirm', (req, res) => {
-  const { tvId, pin } = req.body || {};
+  const { tvId, pin, storeSlug } = req.body || {};
   const cleanTvId = String(tvId || '').trim().toUpperCase();
   if (!cleanTvId || !tvPairingSessions.has(cleanTvId)) {
     return res.status(404).json({ success: false, error: 'Código de pantalla no válido o expirado. Generá un nuevo código en la TV.' });
   }
 
-  const store = storeRepository.findStoreByPin(pin);
+  let store = null;
+  if (storeSlug) {
+    const cleanSlug = normalizeSlug(storeSlug);
+    if (storeRepository.verifyStorePin(cleanSlug, pin)) {
+      store = storeRepository.getStore(cleanSlug);
+    }
+  } else {
+    store = storeRepository.findStoreByPin(pin);
+  }
+
   if (!store) {
     return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los 4 dígitos.' });
   }

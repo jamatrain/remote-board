@@ -255,6 +255,31 @@ class RemoteBoardApi {
     _throwIfError(res, body);
   }
 
+  Future<String> confirmTvPairing({
+    required String tvId,
+    required String pin,
+    required String storeSlug,
+  }) async {
+    final res = await _client
+        .post(
+          _uri('/api/tv/pair-confirm'),
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({
+            'tvId': tvId.trim().toUpperCase(),
+            'pin': pin.trim(),
+            'storeSlug': storeSlug.trim().toLowerCase(),
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+
+    final body = _decodeJson(res);
+    _throwIfError(res, body);
+    return (body['storeName'] ?? storeSlug).toString();
+  }
+
   Future<BoardData> pushGlobalDraws({
     required String slug,
     required String pin,

@@ -4,6 +4,7 @@ import '../../../core/app_theme.dart';
 import '../view_models/store_owner_view_model.dart';
 import 'payment_methods_view.dart';
 import 'promo_editor_sheet.dart';
+import 'tv_qr_scanner_view.dart';
 
 class StoreOwnerShellView extends StatefulWidget {
   const StoreOwnerShellView({
@@ -63,6 +64,60 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
       } else {
         _showSnack('Publicidad guardada y enviada a la TV');
       }
+    }
+  }
+
+  Future<void> _openTvQrScanner() async {
+    final board = widget.viewModel.board;
+    if (board == null) return;
+
+    final tvId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => TvQrScannerView(storeName: board.nombreComercio),
+      ),
+    );
+
+    if (tvId == null || tvId.isEmpty) return;
+    final err = await widget.viewModel.pairTv(tvId);
+    if (err != null) {
+      _showSnack(err, isError: true);
+    } else {
+      _showSnack('¡Televisor ($tvId) vinculado a ${board.nombreComercio}!');
+    }
+  }
+
+  Future<void> _confirmUnpairTv() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        title: const Text('Desvincular Televisor'),
+        content: const Text(
+          'El televisor dejará de mostrar este comercio y volverá a la pantalla con el código QR para vincularlo nuevamente. ¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Desvincular TV'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+    final err = await widget.viewModel.unpairTv();
+    if (err != null) {
+      _showSnack(err, isError: true);
+    } else {
+      _showSnack('TV desvinculado: volvió a la pantalla con QR');
     }
   }
 
@@ -192,6 +247,11 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
             ),
             actions: [
               IconButton(
+                onPressed: vm.isSaving ? null : _openTvQrScanner,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                tooltip: 'Vincular TV con QR',
+              ),
+              IconButton(
                 onPressed: vm.loadBoard,
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Sincronizar',
@@ -309,6 +369,8 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
                   }
                 },
                 onChangePin: _openChangePinDialog,
+                onPairTvQr: _openTvQrScanner,
+                onUnpairTv: _confirmUnpairTv,
               ),
             ],
           ),
@@ -604,6 +666,8 @@ class _SettingsTab extends StatefulWidget {
     required this.isSaving,
     required this.onSaveSettings,
     required this.onChangePin,
+    required this.onPairTvQr,
+    required this.onUnpairTv,
   });
 
   final BoardData board;
@@ -611,6 +675,8 @@ class _SettingsTab extends StatefulWidget {
   final bool isSaving;
   final Future<void> Function(String name, int seconds) onSaveSettings;
   final VoidCallback onChangePin;
+  final VoidCallback onPairTvQr;
+  final VoidCallback onUnpairTv;
 
   @override
   State<_SettingsTab> createState() => _SettingsTabState();
@@ -689,22 +755,48 @@ class _SettingsTabState extends State<_SettingsTab> {
         ),
         const SizedBox(height: 12),
         Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.tv_rounded,
-              color: (widget.tvStatus?.connectedTvs ?? 0) > 0
-                  ? AppTheme.emerald
-                  : AppTheme.cyan,
-            ),
-            title: Text(
-              (widget.tvStatus?.connectedTvs ?? 0) > 0
-                  ? 'TV vinculada en vivo (${widget.tvStatus!.connectedTvs} online)'
-                  : 'Vinculación automática con Android TV',
-            ),
-            subtitle: const Text(
-              'La app Remote Board TV se conecta automáticamente al servidor al ingresar tu PIN o escanear el QR en pantalla.',
-              style: TextStyle(fontSize: 12),
-            ),
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(
+                  Icons.qr_code_scanner_rounded,
+                  color: (widget.tvStatus?.connectedTvs ?? 0) > 0
+                      ? AppTheme.emerald
+                      : AppTheme.gold,
+                ),
+                title: Text(
+                  (widget.tvStatus?.connectedTvs ?? 0) > 0
+                      ? 'Vincular otro TV con QR (${widget.tvStatus!.connectedTvs} online)'
+                      : 'Vincular Televisor con QR',
+                ),
+                subtitle: const Text(
+                  'Escaneá el QR de la pantalla Android TV para asociarla a este comercio',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: widget.isSaving ? null : widget.onPairTvQr,
+              ),
+              const Divider(height: 1, color: Colors.white12),
+              ListTile(
+                leading: const Icon(Icons.link_off_rounded, color: AppTheme.danger),
+                title: const Text(
+                  'Desvincular Televisor (Volver al QR)',
+                  style: TextStyle(
+                    color: Color(0xFFFCA5A5),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Cierra este tablero en la Android TV y vuelve a mostrar el QR de vinculación',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppTheme.danger,
+                ),
+                onTap: widget.isSaving ? null : widget.onUnpairTv,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

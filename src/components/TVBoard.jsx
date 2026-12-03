@@ -125,6 +125,21 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
     }
 
     const count = slidesCountRef.current || 1;
+    if (cmd.action === 'unpair') {
+      try {
+        localStorage.removeItem('kb_tv_store_slug');
+        localStorage.removeItem('kb_admin_pin');
+        localStorage.removeItem(cacheKey);
+      } catch {
+        // ignore
+      }
+      if (onUnpair) {
+        onUnpair();
+      } else {
+        window.location.reload();
+      }
+      return;
+    }
     if (cmd.action === 'reload') {
       window.location.reload();
       return;
@@ -741,6 +756,7 @@ export function TVBoard({ storeSlug: propStoreSlug = DEFAULT_STORE_SLUG, isExpli
       onUnpair={() => {
         try {
           localStorage.removeItem('kb_tv_store_slug');
+          localStorage.removeItem('kb_admin_pin');
         } catch {}
         setEffectiveSlug(null);
       }}

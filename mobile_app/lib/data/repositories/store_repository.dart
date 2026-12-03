@@ -49,6 +49,14 @@ class StoreRepository {
     pin = newPin;
   }
 
+  Future<String> pairTv(String tvId) {
+    return api.confirmTvPairing(
+      tvId: tvId,
+      pin: pin,
+      storeSlug: storeSlug,
+    );
+  }
+
   Future<String> syncLaBanca({BoardData? currentBoard}) async {
     try {
       final directClient = LaBancaDirectClient();

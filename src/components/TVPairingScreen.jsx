@@ -202,88 +202,311 @@ export function TVPairingScreen({ onPaired }) {
   }, [focusedIndex, pin]);
 
   return (
-    <div className="w-screen h-screen bg-slate-950 text-white flex flex-col justify-between p-8 md:p-12 select-none overflow-hidden font-sans">
+    <div
+      style={{
+        width: '100vw',
+        height: '100vh',
+        background: 'linear-gradient(135deg, #050B16 0%, #0B1528 55%, #060D1A 100%)',
+        color: '#FFFFFF',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: '22px 32px 18px 32px',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
+        userSelect: 'none',
+        fontFamily: 'Montserrat, Roboto, sans-serif'
+      }}
+    >
       {/* Cabecera Superior TV */}
-      <header className="flex items-center justify-between border-b border-slate-800 pb-5">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 flex items-center justify-center shadow-lg shadow-yellow-500/20">
-            <Tv className="w-8 h-8 text-slate-950 stroke-[2.5]" />
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottom: '2px solid #1E293B',
+          paddingBottom: '14px',
+          flexShrink: 0
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div
+            style={{
+              width: '50px',
+              height: '50px',
+              borderRadius: '14px',
+              background: 'linear-gradient(135deg, #F59E0B 0%, #FDE047 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: '14px',
+              flexShrink: 0,
+              boxShadow: '0 6px 16px rgba(250, 204, 21, 0.35)'
+            }}
+          >
+            <Tv style={{ width: '28px', height: '28px', color: '#020617' }} />
           </div>
           <div>
-            <h1 className="text-3xl font-black tracking-tight text-white flex items-center gap-3">
-              REMOTE BOARD <span className="text-xs px-2.5 py-1 bg-yellow-400 text-slate-950 rounded-full font-bold uppercase tracking-wider">Kiosk TV</span>
-            </h1>
-            <p className="text-slate-400 text-sm font-medium">Vinculación de pantalla para cartelería digital autónoma</p>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: '28px',
+                  fontWeight: 900,
+                  letterSpacing: '-0.4px',
+                  color: '#FFFFFF'
+                }}
+              >
+                REMOTE BOARD
+              </h1>
+              <span
+                style={{
+                  marginLeft: '12px',
+                  fontSize: '12px',
+                  padding: '4px 12px',
+                  backgroundColor: '#FACC15',
+                  color: '#020617',
+                  borderRadius: '999px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '1px'
+                }}
+              >
+                Kiosk TV
+              </span>
+            </div>
+            <p style={{ margin: '3px 0 0 0', color: '#CBD5E1', fontSize: '14px', fontWeight: 600 }}>
+              Vinculación de pantalla para cartelería digital autónoma
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 px-5 py-2.5 rounded-xl">
-          <span className="text-xs uppercase tracking-widest text-slate-400 font-bold">Código TV:</span>
-          <span className="font-mono text-2xl font-black text-yellow-400 tracking-wider">{tvId}</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            backgroundColor: '#0F172A',
+            border: '2px solid #FACC15',
+            padding: '8px 18px',
+            borderRadius: '14px'
+          }}
+        >
+          <span
+            style={{
+              fontSize: '12px',
+              textTransform: 'uppercase',
+              letterSpacing: '1.4px',
+              color: '#CBD5E1',
+              fontWeight: 800,
+              marginRight: '10px'
+            }}
+          >
+            Código TV:
+          </span>
+          <span
+            style={{
+              fontFamily: 'monospace',
+              fontSize: '26px',
+              fontWeight: 900,
+              color: '#FACC15',
+              letterSpacing: '3px'
+            }}
+          >
+            {tvId}
+          </span>
         </div>
       </header>
 
-      {/* Contenido Principal: Dos Columnas de Onboarding */}
-      <main className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-10 lg:gap-16 my-6">
+      {/* Contenido Principal: Dos Columnas Horizontales */}
+      <main
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '12px 0',
+          minHeight: 0
+        }}
+      >
         {/* Columna Izquierda: QR para celular */}
-        <div className="flex-1 max-w-md w-full bg-slate-900/90 border border-slate-800 p-8 rounded-3xl flex flex-col items-center text-center shadow-2xl relative overflow-hidden">
-          <div className="w-12 h-12 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center mb-4">
-            <Smartphone className="w-6 h-6" />
+        <div
+          style={{
+            width: '43%',
+            maxWidth: '460px',
+            backgroundColor: '#0F172A',
+            border: '2px solid #334155',
+            padding: '22px 24px',
+            borderRadius: '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '999px',
+              backgroundColor: '#1E3A8A',
+              border: '2px solid #38BDF8',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '10px'
+            }}
+          >
+            <Smartphone style={{ width: '22px', height: '22px', color: '#7DD3FC' }} />
           </div>
-          <h2 className="text-2xl font-black text-white mb-2">Opción 1: Escanear con tu Celular</h2>
-          <p className="text-slate-300 text-sm mb-6 max-w-xs">
-            Abrí la cámara de tu teléfono, escaneá el código QR e ingresá el PIN de tu comercio.
+          <h2 style={{ margin: '0 0 6px 0', fontSize: '21px', fontWeight: 900, color: '#FFFFFF' }}>
+            Opción 1: Escanear con la App
+          </h2>
+          <p style={{ margin: '0 0 16px 0', color: '#CBD5E1', fontSize: '13.5px', lineHeight: 1.35, maxWidth: '340px' }}>
+            Desde la app Remote Board en tu celular, tocá <strong style={{ color: '#FACC15' }}>Vincular TV (QR)</strong> y apuntá a este código.
           </p>
 
-          <div className="bg-white p-4 rounded-2xl shadow-xl border-4 border-slate-700/50 mb-6">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: '14px',
+              borderRadius: '18px',
+              border: '4px solid #FACC15',
+              boxShadow: '0 10px 24px rgba(0, 0, 0, 0.5)',
+              marginBottom: '14px'
+            }}
+          >
             {pairUrl ? (
               <QRCodeSVG
                 value={pairUrl}
-                size={220}
+                size={200}
+                bgColor="#FFFFFF"
+                fgColor="#000000"
                 level="M"
                 includeMargin={false}
               />
             ) : (
-              <div className="w-[220px] h-[220px] flex items-center justify-center text-slate-400">
+              <div
+                style={{
+                  width: '200px',
+                  height: '200px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#0F172A',
+                  fontWeight: 800
+                }}
+              >
                 Generando QR...
               </div>
             )}
           </div>
 
-          <div className="text-xs text-slate-400 font-mono bg-slate-950/80 px-4 py-2 rounded-lg border border-slate-800 break-all max-w-xs">
+          <div
+            style={{
+              fontSize: '12px',
+              color: '#E2E8F0',
+              fontFamily: 'monospace',
+              backgroundColor: '#020617',
+              padding: '7px 14px',
+              borderRadius: '10px',
+              border: '1px solid #334155',
+              wordBreak: 'break-all',
+              maxWidth: '340px'
+            }}
+          >
             {pairUrl || 'Iniciando...'}
           </div>
         </div>
 
         {/* Separador Visual "O" */}
-        <div className="hidden lg:flex flex-col items-center justify-center">
-          <div className="w-px h-28 bg-slate-800"></div>
-          <span className="my-3 px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-full text-xs font-bold text-slate-400 uppercase tracking-widest">
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 24px'
+          }}
+        >
+          <div style={{ width: '2px', height: '90px', backgroundColor: '#334155' }} />
+          <span
+            style={{
+              margin: '12px 0',
+              padding: '6px 12px',
+              backgroundColor: '#1E293B',
+              border: '2px solid #475569',
+              borderRadius: '999px',
+              fontSize: '13px',
+              fontWeight: 900,
+              color: '#FACC15'
+            }}
+          >
             O
           </span>
-          <div className="w-px h-28 bg-slate-800"></div>
+          <div style={{ width: '2px', height: '90px', backgroundColor: '#334155' }} />
         </div>
 
         {/* Columna Derecha: Teclado Numérico para Control Remoto */}
-        <div className="flex-1 max-w-md w-full bg-slate-900/90 border border-slate-800 p-8 rounded-3xl flex flex-col items-center shadow-2xl">
-          <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mb-4">
-            <KeyRound className="w-6 h-6" />
+        <div
+          style={{
+            width: '43%',
+            maxWidth: '460px',
+            backgroundColor: '#0F172A',
+            border: '2px solid #334155',
+            padding: '22px 24px',
+            borderRadius: '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '999px',
+              backgroundColor: '#451A03',
+              border: '2px solid #FACC15',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '10px'
+            }}
+          >
+            <KeyRound style={{ width: '22px', height: '22px', color: '#FACC15' }} />
           </div>
-          <h2 className="text-2xl font-black text-white mb-2 text-center">Opción 2: Control Remoto del TV</h2>
-          <p className="text-slate-300 text-sm mb-5 text-center">
-            Usá las flechas y botón OK de tu control remoto para ingresar los 4 dígitos:
+          <h2 style={{ margin: '0 0 6px 0', fontSize: '21px', fontWeight: 900, color: '#FFFFFF', textAlign: 'center' }}>
+            Opción 2: Control Remoto del TV
+          </h2>
+          <p style={{ margin: '0 0 14px 0', color: '#CBD5E1', fontSize: '13.5px', textAlign: 'center' }}>
+            Ingresá el PIN de 4 dígitos de tu comercio:
           </p>
 
           {/* Casillas del PIN */}
-          <div className="flex gap-4 mb-6">
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
             {[0, 1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className={`w-14 h-16 rounded-2xl flex items-center justify-center font-mono text-3xl font-black transition-all border-2 ${
-                  pin[idx]
-                    ? 'border-yellow-400 bg-yellow-400/10 text-yellow-300 shadow-md shadow-yellow-400/20'
-                    : 'border-slate-700 bg-slate-950 text-slate-600'
-                }`}
+                style={{
+                  width: '54px',
+                  height: '58px',
+                  margin: '0 6px',
+                  borderRadius: '14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontFamily: 'monospace',
+                  fontSize: '28px',
+                  fontWeight: 900,
+                  border: pin[idx] ? '3px solid #FACC15' : '2px solid #475569',
+                  backgroundColor: pin[idx] ? '#1E293B' : '#020617',
+                  color: pin[idx] ? '#FACC15' : '#64748B'
+                }}
               >
                 {pin[idx] ? '●' : ''}
               </div>
@@ -292,56 +515,132 @@ export function TVPairingScreen({ onPaired }) {
 
           {/* Mensajes de Estado */}
           {error && (
-            <div className="flex items-center gap-2 text-red-400 text-sm font-semibold mb-4 bg-red-950/40 border border-red-800/60 px-4 py-2 rounded-xl">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                color: '#FECACA',
+                fontSize: '13px',
+                fontWeight: 700,
+                marginBottom: '10px',
+                backgroundColor: '#7F1D1D',
+                border: '2px solid #EF4444',
+                padding: '7px 14px',
+                borderRadius: '10px'
+              }}
+            >
+              <AlertCircle style={{ width: '16px', height: '16px', marginRight: '8px', flexShrink: 0, color: '#FCA5A5' }} />
               <span>{error}</span>
             </div>
           )}
 
           {pairedSuccess && (
-            <div className="flex items-center gap-2 text-emerald-400 text-base font-bold mb-4 bg-emerald-950/50 border border-emerald-700 px-5 py-3 rounded-xl animate-bounce">
-              <CheckCircle2 className="w-6 h-6 shrink-0" />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                color: '#FFFFFF',
+                fontSize: '15px',
+                fontWeight: 800,
+                marginBottom: '10px',
+                backgroundColor: '#065F46',
+                border: '2px solid #34D399',
+                padding: '9px 16px',
+                borderRadius: '12px'
+              }}
+            >
+              <CheckCircle2 style={{ width: '20px', height: '20px', marginRight: '8px', flexShrink: 0, color: '#6EE7B7' }} />
               <span>¡Vinculado con éxito a {pairedSuccess}!</span>
             </div>
           )}
 
-          {/* Botonera Digital 3x4 */}
-          <div className="grid grid-cols-3 gap-3 w-full max-w-[320px]">
+          {/* Botonera Digital 3x4 (Flexbox wrap compatible con WebView antiguo) */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              width: '100%',
+              maxWidth: '300px'
+            }}
+          >
             {KEYPAD_BUTTONS.map((btn, index) => {
               const isFocused = focusedIndex === index;
+              const isSubmit = btn.value === 'submit';
               const IconComp = btn.icon;
+
+              const bgColor = isFocused
+                ? '#FACC15'
+                : isSubmit
+                ? '#10B981'
+                : '#1E293B';
+              const txtColor = isFocused || isSubmit ? '#020617' : '#FFFFFF';
+              const borderColor = isFocused ? '#FFFFFF' : isSubmit ? '#6EE7B7' : '#475569';
 
               return (
                 <button
                   key={btn.label}
                   type="button"
+                  disabled={loading}
                   onClick={() => handleKeyPress(btn.value)}
-                  className={`h-14 rounded-xl font-mono text-xl font-black transition-all flex items-center justify-center border-2 ${
-                    isFocused
-                      ? 'bg-yellow-400 text-slate-950 border-white scale-105 shadow-xl shadow-yellow-400/30'
-                      : 'bg-slate-800/80 text-white border-slate-700 hover:bg-slate-700'
-                  } ${btn.value === 'submit' ? 'bg-gradient-to-r from-yellow-500 to-amber-500 text-slate-950 font-bold text-sm' : ''}`}
+                  style={{
+                    width: '30%',
+                    height: '48px',
+                    margin: '4px',
+                    borderRadius: '12px',
+                    fontFamily: 'monospace',
+                    fontSize: '20px',
+                    fontWeight: 900,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: bgColor,
+                    color: txtColor,
+                    border: isFocused ? `3px solid ${borderColor}` : `2px solid ${borderColor}`,
+                    cursor: 'pointer',
+                    boxSizing: 'border-box'
+                  }}
                 >
-                  {IconComp ? <IconComp className="w-6 h-6" /> : btn.label}
+                  {IconComp ? <IconComp style={{ width: '22px', height: '22px', color: txtColor }} /> : btn.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-4 text-xs text-slate-500 text-center font-medium">
-            Navegá con <span className="text-slate-300">▲ ▼ ◄ ►</span> y confirmá con <span className="text-slate-300">OK</span>
+          <div style={{ marginTop: '10px', fontSize: '12px', color: '#94A3B8', textAlign: 'center', fontWeight: 600 }}>
+            Navegá con <span style={{ color: '#FFFFFF', fontWeight: 800 }}>▲ ▼ ◄ ►</span> y confirmá con{' '}
+            <span style={{ color: '#FACC15', fontWeight: 800 }}>OK</span>
           </div>
         </div>
       </main>
 
       {/* Pie de pantalla TV */}
-      <footer className="border-t border-slate-800/80 pt-4 flex items-center justify-between text-xs text-slate-500 font-medium">
+      <footer
+        style={{
+          borderTop: '1px solid #1E293B',
+          paddingTop: '10px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: '12px',
+          color: '#94A3B8',
+          fontWeight: 600,
+          flexShrink: 0
+        }}
+      >
         <div>Kiosko Belvedere &copy; Cartelería Digital Inteligente</div>
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Conexión en línea
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <span
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '999px',
+              backgroundColor: '#10B981',
+              display: 'inline-block',
+              marginRight: '6px'
+            }}
+          />
+          <span style={{ color: '#CBD5E1', marginRight: '14px' }}>Conexión en línea</span>
           <span>v2.0 Multi-Store SaaS</span>
         </div>
       </footer>

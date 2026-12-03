@@ -4,6 +4,7 @@ import 'package:remote_board_app/data/models/board_data.dart';
 import 'package:remote_board_app/data/models/store_summary.dart';
 import 'package:remote_board_app/ui/core/app_theme.dart';
 import 'package:remote_board_app/ui/features/auth/role_login_view.dart';
+import 'package:remote_board_app/ui/features/store_owner/views/tv_qr_scanner_view.dart';
 
 void main() {
   test('BoardData serializa y deserializa promos y medios de pago', () {
@@ -82,5 +83,14 @@ void main() {
     expect(find.text('REMOTE BOARD'), findsOneWidget);
     expect(find.text('Mi Comercio'), findsOneWidget);
     expect(find.text('SuperAdmin'), findsOneWidget);
+  });
+
+  test('extractTvIdFromQr extrae tvId de URL y de código directo', () {
+    expect(
+      extractTvIdFromQr('https://remote-board-xf6p.onrender.com/pair?tv=ab12cd'),
+      'AB12CD',
+    );
+    expect(extractTvIdFromQr('tv9988'), 'TV9988');
+    expect(extractTvIdFromQr(''), isNull);
   });
 }
