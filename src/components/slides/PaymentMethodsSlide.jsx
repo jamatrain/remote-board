@@ -74,53 +74,52 @@ function BrandVectorLogo({ id, large = false }) {
   switch (id) {
     case 'mercadoPago':
       return (
-        <svg viewBox="0 0 250 76" style={svgStyle}>
-          <rect x="1" y="2" width="248" height="72" rx="14" fill="#FFFFFF" />
-          {/* Óvalo oficial Mercado Pago (celeste + apretón de manos azul marino) */}
-          <ellipse cx="44" cy="38" rx="31" ry="22" fill="#009EE3" />
-          <ellipse cx="44" cy="38" rx="26" ry="17" fill="#FFFFFF" />
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#FFE600" />
+          {/* Óvalo oficial Mercado Pago (handshake azul marino #2D3277 sobre amarillo #FFE600) */}
+          <ellipse cx="46" cy="38" rx="30" ry="21" fill="#FFFFFF" stroke="#2D3277" strokeWidth="3.2" />
           <path
-            d="M 24,36 C 30,27 39,27 45,33 C 50,28 57,28 64,36"
-            fill="none"
-            stroke="#009EE3"
-            strokeWidth="4.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 29,42 C 37,48 50,48 59,41"
+            d="M 24,36 C 29,28 37,27 44,32 C 50,27 58,28 65,36"
             fill="none"
             stroke="#2D3277"
             strokeWidth="3.6"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <path
-            d="M 35,38 L 41,42 L 48,37 L 53,41"
+            d="M 28,42 C 36,48 51,48 60,41"
             fill="none"
             stroke="#2D3277"
+            strokeWidth="3.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 35,37 L 41,42 L 47,36 L 53,41"
+            fill="none"
+            stroke="#009EE3"
             strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <text
-            x="84"
+            x="86"
             y="34"
             fill="#2D3277"
-            fontSize="22"
+            fontSize="23"
             fontWeight="800"
             fontFamily="Montserrat, Arial, sans-serif"
-            letterSpacing="-0.5"
+            letterSpacing="-0.6"
           >
             mercado
           </text>
           <text
-            x="84"
-            y="57"
-            fill="#009EE3"
-            fontSize="24"
+            x="86"
+            y="58"
+            fill="#2D3277"
+            fontSize="25"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
-            letterSpacing="-0.5"
+            letterSpacing="-0.6"
           >
             pago
           </text>
@@ -209,20 +208,21 @@ function BrandVectorLogo({ id, large = false }) {
     case 'oca':
       return (
         <svg viewBox="0 0 220 76" style={svgStyle}>
-          <rect x="2" y="3" width="216" height="70" rx="12" fill="#005DAA" />
-          <path d="M 2,56 Q 110,46 218,58 L 218,73 L 2,73 Z" fill="#E30613" />
+          <rect x="2" y="3" width="216" height="70" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2" />
+          {/* Identidad oficial actual OCA Uruguay: tipografía geométrica azul institucional + acento OCA Blue */}
           <text
             x="110"
-            y="45"
+            y="49"
             textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="38"
+            fill="#004B93"
+            fontSize="44"
             fontWeight="900"
             fontFamily="Montserrat, Arial, sans-serif"
-            letterSpacing="4"
+            letterSpacing="5"
           >
             OCA
           </text>
+          <rect x="34" y="57" width="152" height="6" rx="3" fill="#009EE3" />
         </svg>
       );
 

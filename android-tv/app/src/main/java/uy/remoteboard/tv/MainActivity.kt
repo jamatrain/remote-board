@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private var retryCount = 0
     private var isPageLoadedSuccessfully = false
     private var hasError = false
+    private var triedCacheFallback = false
 
     companion object {
         const val PREFS_NAME = "rb_tv_prefs"
@@ -170,6 +173,17 @@ class MainActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
+                    // Si el tablero ya estaba visible en pantalla, jamás taparlo por cortes del Hotspot
+                    if (isPageLoadedSuccessfully) {
+                        return
+                    }
+                    // Si falló con red, intentar inmediatamente servir desde caché offline antes de reintentar
+                    if (!triedCacheFallback) {
+                        triedCacheFallback = true
+                        webView.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                        webView.loadUrl(getTargetUrl())
+                        return
+                    }
                     hasError = true
                     scheduleAutoRetry()
                 }
@@ -195,9 +209,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(net) ?: return false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.isConnected == true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun loadTargetUrl() {
         val url = getTargetUrl()
-        tvStatus.text = "Conectando con el servidor..."
+        val online = isNetworkAvailable()
+        triedCacheFallback = !online
+        webView.settings.cacheMode = if (online) {
+            WebSettings.LOAD_DEFAULT
+        } else {
+            WebSettings.LOAD_CACHE_ELSE_NETWORK
+        }
+        tvStatus.text = if (online) {
+            "Conectando con el servidor..."
+        } else {
+            "Iniciando en modo offline (sin Wi-Fi)..."
+        }
         loadingLayout.visibility = View.VISIBLE
         webView.loadUrl(url)
     }

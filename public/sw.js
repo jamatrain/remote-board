@@ -13,13 +13,13 @@
  *     desde CacheStorage para que el TV arranque en pantalla completa sin error de red.
  */
 
-const CACHE_NAME = 'remote-board-shell-v2';
+const CACHE_NAME = 'remote-board-shell-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(['/', '/index.html']).catch(() => {});
+      return cache.addAll(['/', '/index.html', '/tv']).catch(() => {});
     })
   );
 });
