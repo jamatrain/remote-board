@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { syncWithLaBanca } from './src/services/labanca.js';
 import {
@@ -544,26 +545,61 @@ app.get('/api/events', handleSseEvents);
 app.get('/api/stores/:slug/events', handleSseEvents);
 
 // ============================================================================
-// DISTRIBUCIÓN Y AUTO-ACTUALIZACIÓN (OTA) DEL APK ANDROID TV
+// DISTRIBUCIÓN Y AUTO-ACTUALIZACIÓN (OTA) DE APKs (PROXY DIRECTO DESDE RENDER)
 // ============================================================================
 const TV_APK_DOWNLOAD_URL =
   process.env.TV_APK_DOWNLOAD_URL ||
-  'https://github.com/jamatrain/remote-board/releases/latest/download/remote-board-tv.apk';
+  'https://github.com/jamatrain/remote-board/releases/download/tv-latest/remote-board-tv.apk';
 const TV_APK_VERSION_URL =
   process.env.TV_APK_VERSION_URL ||
-  'https://github.com/jamatrain/remote-board/releases/latest/download/version.json';
+  'https://github.com/jamatrain/remote-board/releases/download/tv-latest/version.json';
+const MOBILE_APK_DOWNLOAD_URL =
+  process.env.MOBILE_APK_DOWNLOAD_URL ||
+  'https://github.com/jamatrain/remote-board/releases/download/android-latest/remote-board-android.apk';
 
 let cachedTvVersion = null;
 let cachedTvVersionAt = 0;
 
+async function streamApkFromOrigin(upstreamUrl, filename, res) {
+  try {
+    const upstream = await fetch(upstreamUrl, { redirect: 'follow' });
+    if (!upstream.ok || !upstream.body) {
+      return res.status(502).send(`No se pudo descargar ${filename} (HTTP ${upstream.status})`);
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    const contentLength = upstream.headers.get('content-length');
+    if (contentLength) {
+      res.setHeader('Content-Length', contentLength);
+    }
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (err) {
+    console.error(`Error haciendo proxy de ${filename}:`, err.message);
+    if (!res.headersSent) {
+      res.status(502).send(`Error descargando ${filename}`);
+    }
+  }
+}
+
+function getRequestOrigin(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  return host ? `${proto}://${host}` : 'https://remote-board-xf6p.onrender.com';
+}
+
 app.get(['/apk', '/descargar-tv', '/tv-apk'], (req, res) => {
-  res.redirect(302, TV_APK_DOWNLOAD_URL);
+  streamApkFromOrigin(TV_APK_DOWNLOAD_URL, 'remote-board-tv.apk', res);
+});
+
+app.get(['/app', '/android', '/descargar-app'], (req, res) => {
+  streamApkFromOrigin(MOBILE_APK_DOWNLOAD_URL, 'remote-board-android.apk', res);
 });
 
 app.get('/api/tv/version', async (req, res) => {
+  const proxyDownloadUrl = `${getRequestOrigin(req)}/apk`;
   const now = Date.now();
   if (cachedTvVersion && now - cachedTvVersionAt < 5 * 60 * 1000) {
-    return res.json({ success: true, ...cachedTvVersion });
+    return res.json({ success: true, ...cachedTvVersion, downloadUrl: proxyDownloadUrl });
   }
 
   try {
@@ -579,12 +615,11 @@ app.get('/api/tv/version', async (req, res) => {
       const meta = await response.json();
       cachedTvVersion = {
         versionCode: Number(meta.versionCode) || 1,
-        versionName: String(meta.versionName || '1.0.0'),
-        downloadUrl: meta.downloadUrl || TV_APK_DOWNLOAD_URL,
+        versionName: String(meta.versionName || '1.3.0'),
         publishedAt: meta.publishedAt || null
       };
       cachedTvVersionAt = now;
-      return res.json({ success: true, ...cachedTvVersion });
+      return res.json({ success: true, ...cachedTvVersion, downloadUrl: proxyDownloadUrl });
     }
   } catch (err) {
     // Fallback silencioso si GitHub Release aún no existe o hay timeout
@@ -593,8 +628,8 @@ app.get('/api/tv/version', async (req, res) => {
   return res.json({
     success: true,
     versionCode: Number(process.env.TV_APK_VERSION_CODE || 1),
-    versionName: process.env.TV_APK_VERSION_NAME || '1.0.0',
-    downloadUrl: TV_APK_DOWNLOAD_URL
+    versionName: process.env.TV_APK_VERSION_NAME || '1.3.0',
+    downloadUrl: proxyDownloadUrl
   });
 });
 
