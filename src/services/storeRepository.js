@@ -893,6 +893,32 @@ class StoreRepository {
         ? store.lastCommand
         : null;
 
+    const rawPromos = isSuspended
+      ? []
+      : isPastDue
+      ? (store.promociones || []).slice(0, 1)
+      : store.promociones || [];
+
+    // Si un comercio ya creado en Chino ('zh') conserva la placa de bienvenida vieja en español ('$ 290'),
+    // actualizarla automáticamente a la placa 2027 Año Nuevo Chino con Yuanes (¥)
+    const effectivePromos =
+      resolvedLang === 'zh'
+        ? rawPromos.map((p) => {
+            if (
+              p &&
+              String(p.id || '').startsWith('promo-welcome-') &&
+              (String(p.titulo || '').includes('Bienvenidos') || String(p.precio || '').trim() === '$ 290')
+            ) {
+              return {
+                ...createWelcomePromo(store.nombreComercio || DEFAULT_STORE_NAME, 'zh'),
+                id: p.id,
+                active: p.active !== false
+              };
+            }
+            return p;
+          })
+        : rawPromos;
+
     const view = {
       storeSlug: store.slug,
       storeType: resolvedType,
@@ -916,11 +942,7 @@ class StoreRepository {
             ...draws.cincoDeOro,
             tema: store.cincoDeOroTema || draws.cincoDeOro?.tema || 'blue'
           },
-      promociones: isSuspended
-        ? []
-        : isPastDue
-        ? (store.promociones || []).slice(0, 1)
-        : store.promociones || [],
+      promociones: effectivePromos,
       mediosPago: isSuspended
         ? { enabled: false }
         : store.mediosPago || { enabled: false },
