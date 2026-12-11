@@ -158,14 +158,14 @@ function createWelcomePromo(nombreComercio, lang = 'es') {
     return {
       id: `promo-welcome-${Date.now()}`,
       active: true,
-      tag: '精选特惠',
+      tag: '2027 新春特惠',
       titulo: `欢迎光临 ${nombreComercio}！`,
-      subtitulo: '欢迎咨询本周门店超值优惠活动',
-      precio: '¥ 68',
-      precioAnterior: '¥ 88',
-      nota: `品质服务 • ${nombreComercio}`,
-      tema: 'orange',
-      modelo: 'inclinado',
+      subtitulo: '2027 丁未羊年新春大吉 • 门店精选礼盒特惠',
+      precio: '¥ 88',
+      precioAnterior: '¥ 128',
+      nota: `2027 羊年大吉 • ${nombreComercio}`,
+      tema: 'cny',
+      modelo: 'vitrina',
       animacionNivel: 3
     };
   }

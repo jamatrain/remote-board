@@ -12,8 +12,8 @@ export const PROMO_THEMES = [
     id: 'cny',
     category: 'chinese',
     langOnly: 'zh',
-    label: '🏮 春节大吉',
-    fullName: '春节大吉 • 新春特惠',
+    label: '🏮 2027 羊年春节',
+    fullName: '2027 丁未羊年 • 新春大吉',
     previewBg: 'bg-gradient-to-br from-[#991b1b] via-[#dc2626] to-[#b45309]',
     gradient: 'from-[#7f1d1d] via-[#dc2626] to-[#92400e]',
     badgeBg: '#facc15',
@@ -21,7 +21,7 @@ export const PROMO_THEMES = [
     badgeBorder: '#fef08a',
     priceColor: '#b91c1c',
     accentBorder: '#facc15',
-    defaultBanner: '🏮 新春大吉 • 喜迎春节特惠 🧧'
+    defaultBanner: '🏮 2027 丁未羊年 • 新春大吉 • 喜迎春节特惠 🧧'
   },
   {
     id: 'double11',
@@ -1277,6 +1277,135 @@ function SeasonalScenography({ tema }) {
   }
 
   // =========================================================================
+  // 0. AÑO NUEVO CHINO 2027 (2027 丁未羊年春节): Linternas rojas 3D, nubes doradas,
+  //    sobres rojos y emblema festivo 2027
+  // =========================================================================
+  if (tema === 'cny') {
+    return (
+      <div className="absolute inset-0 pointer-events-none z-[1] overflow-hidden">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
+          <defs>
+            <radialGradient id="cnyLanternGrad" cx="38%" cy="32%" r="65%">
+              <stop offset="0%" stopColor="#fef08a" />
+              <stop offset="28%" stopColor="#ef4444" />
+              <stop offset="78%" stopColor="#b91c1c" />
+              <stop offset="100%" stopColor="#7f1d1d" />
+            </radialGradient>
+            <linearGradient id="cnyGoldBar" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ca8a04" />
+              <stop offset="50%" stopColor="#fef08a" />
+              <stop offset="100%" stopColor="#b45309" />
+            </linearGradient>
+            <radialGradient id="cnyGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fde047" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#fde047" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          <circle cx="110" cy="210" r="190" fill="url(#cnyGlow)" />
+          <circle cx="1170" cy="210" r="190" fill="url(#cnyGlow)" />
+
+          {/* Linterna Roja 3D Izquierda (福) */}
+          <g className="animate-sway-1" style={{ transformOrigin: '96px 0px' }}>
+            <line x1="96" y1="0" x2="96" y2="112" stroke="#facc15" strokeWidth="4" />
+            <rect x="68" y="108" width="56" height="14" rx="5" fill="url(#cnyGoldBar)" stroke="#7f1d1d" strokeWidth="1.5" />
+            <ellipse cx="96" cy="186" rx="64" ry="70" fill="url(#cnyLanternGrad)" stroke="#facc15" strokeWidth="3" />
+            <ellipse cx="96" cy="186" rx="34" ry="69" fill="none" stroke="#facc15" strokeWidth="1.8" opacity="0.65" />
+            <rect x="66" y="156" width="60" height="60" rx="8" fill="#7f1d1d" stroke="#facc15" strokeWidth="2" transform="rotate(45 96 186)" />
+            <text x="96" y="200" textAnchor="middle" fill="#fef08a" fontSize="42" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, serif">福</text>
+            <rect x="68" y="250" width="56" height="14" rx="5" fill="url(#cnyGoldBar)" stroke="#7f1d1d" strokeWidth="1.5" />
+            <line x1="82" y1="264" x2="80" y2="338" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="96" y1="264" x2="96" y2="352" stroke="#ef4444" strokeWidth="4.5" strokeLinecap="round" />
+            <line x1="110" y1="264" x2="112" y2="338" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+
+          {/* Linterna Roja 3D Derecha (春) */}
+          <g className="animate-sway-2" style={{ transformOrigin: '1184px 0px' }}>
+            <line x1="1184" y1="0" x2="1184" y2="112" stroke="#facc15" strokeWidth="4" />
+            <rect x="1156" y="108" width="56" height="14" rx="5" fill="url(#cnyGoldBar)" stroke="#7f1d1d" strokeWidth="1.5" />
+            <ellipse cx="1184" cy="186" rx="64" ry="70" fill="url(#cnyLanternGrad)" stroke="#facc15" strokeWidth="3" />
+            <ellipse cx="1184" cy="186" rx="34" ry="69" fill="none" stroke="#facc15" strokeWidth="1.8" opacity="0.65" />
+            <rect x="1154" y="156" width="60" height="60" rx="8" fill="#7f1d1d" stroke="#facc15" strokeWidth="2" transform="rotate(45 1184 186)" />
+            <text x="1184" y="200" textAnchor="middle" fill="#fef08a" fontSize="42" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, serif">春</text>
+            <rect x="1156" y="250" width="56" height="14" rx="5" fill="url(#cnyGoldBar)" stroke="#7f1d1d" strokeWidth="1.5" />
+            <line x1="1170" y1="264" x2="1168" y2="338" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="1184" y1="264" x2="1184" y2="352" stroke="#ef4444" strokeWidth="4.5" strokeLinecap="round" />
+            <line x1="1198" y1="264" x2="1200" y2="338" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
+          </g>
+
+          {/* Emblema Dorado 2027 Año de la Cabra (丁未羊年) */}
+          <g transform="translate(26, 488)">
+            <rect x="0" y="0" width="166" height="118" rx="18" fill="#7f1d1d" stroke="#facc15" strokeWidth="3.5" opacity="0.92" />
+            <rect x="7" y="7" width="152" height="104" rx="12" fill="none" stroke="#fde047" strokeWidth="1.5" strokeDasharray="6 4" />
+            <text x="83" y="45" textAnchor="middle" fill="#fef08a" fontSize="34" fontWeight="900" fontFamily="Montserrat, sans-serif">2027</text>
+            <text x="83" y="76" textAnchor="middle" fill="#ffffff" fontSize="21" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, serif">丁未羊年</text>
+            <text x="83" y="100" textAnchor="middle" fill="#facc15" fontSize="14" fontWeight="800" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">新春大吉 • 吉祥如意</text>
+          </g>
+
+          {/* Sobre Rojo (红包) */}
+          <g transform="translate(1108, 494)">
+            <rect x="14" y="12" width="110" height="106" rx="14" fill="#b91c1c" stroke="#facc15" strokeWidth="3" transform="rotate(8 69 65)" />
+            <path d="M18,22 Q70,62 122,22" fill="none" stroke="#fde047" strokeWidth="3" transform="rotate(8 69 65)" />
+            <circle cx="70" cy="52" r="18" fill="#facc15" stroke="#7f1d1d" strokeWidth="2" transform="rotate(8 69 65)" />
+            <text x="70" y="60" textAnchor="middle" fill="#7f1d1d" fontSize="22" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, serif" transform="rotate(8 69 65)">吉</text>
+          </g>
+
+          <g className="animate-twinkle" fill="#fef08a" fontSize="30" fontWeight="900">
+            <text x="195" y="110">✦</text>
+            <text x="1055" y="110">✦</text>
+            <text x="170" y="425">✨</text>
+            <text x="1068" y="425">✨</text>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
+  if (tema === 'double11') {
+    return (
+      <div className="absolute inset-0 pointer-events-none z-[1] overflow-hidden">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
+          <g transform="translate(24, 150) rotate(-8)">
+            <rect x="0" y="0" width="150" height="72" rx="16" fill="#facc15" stroke="#ffffff" strokeWidth="3" />
+            <text x="75" y="47" textAnchor="middle" fill="#7f1d1d" fontSize="34" fontWeight="900" fontFamily="Montserrat, sans-serif">11.11</text>
+          </g>
+          <g transform="translate(1106, 155) rotate(8)">
+            <rect x="0" y="0" width="150" height="72" rx="16" fill="#be123c" stroke="#fde047" strokeWidth="3" />
+            <text x="75" y="46" textAnchor="middle" fill="#fef08a" fontSize="26" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">狂欢直降</text>
+          </g>
+          <g className="animate-twinkle" fill="#fde047" fontSize="34" fontWeight="900">
+            <text x="90" y="520">⚡</text>
+            <text x="1160" y="520">⚡</text>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
+  if (tema === 'midautumn') {
+    return (
+      <div className="absolute inset-0 pointer-events-none z-[1] overflow-hidden">
+        <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" className="w-full h-full">
+          <defs>
+            <radialGradient id="midMoon" cx="35%" cy="35%" r="65%">
+              <stop offset="0%" stopColor="#fef9c3" />
+              <stop offset="55%" stopColor="#facc15" />
+              <stop offset="100%" stopColor="#d97706" />
+            </radialGradient>
+          </defs>
+          <circle cx="1150" cy="175" r="78" fill="url(#midMoon)" opacity="0.92" />
+          <circle cx="1150" cy="175" r="105" fill="#fde047" opacity="0.18" />
+          <g transform="translate(26, 498)">
+            <rect x="0" y="0" width="156" height="86" rx="16" fill="#0f172a" stroke="#facc15" strokeWidth="3" opacity="0.88" />
+            <text x="78" y="40" textAnchor="middle" fill="#fef08a" fontSize="24" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, serif">花好月圆</text>
+            <text x="78" y="68" textAnchor="middle" fill="#cbd5e1" fontSize="14" fontWeight="700" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">中秋佳节 • 团圆礼盒</text>
+          </g>
+        </svg>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // 6. CLÁSICOS: Sunburst radial animado de alto impacto
   // =========================================================================
   return (
@@ -1430,7 +1559,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
               {precioAnterior && (
                 <div className="mb-1 text-center">
                   <span className="inline-block bg-black/90 text-gray-300 line-through font-black text-xl sm:text-2xl px-5 py-0.5 rounded-full border-2 border-red-500">
-                    ANTES: {precioAnterior}
+                    {lang === 'zh' ? '原价：' : lang === 'en' ? 'WAS: ' : 'ANTES: '}{precioAnterior}
                   </span>
                 </div>
               )}
@@ -1504,11 +1633,11 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
               >
                 {precioAnterior ? (
                   <span className="text-lg sm:text-2xl font-black line-through text-red-600 mb-1">
-                    Antes {precioAnterior}
+                    {lang === 'zh' ? '原价 ' : lang === 'en' ? 'Was ' : 'Antes '}{precioAnterior}
                   </span>
                 ) : (
                   <span className="text-xs font-black uppercase tracking-widest text-red-600 mb-1">
-                    PRECIO ESPECIAL
+                    {lang === 'zh' ? '特惠价' : lang === 'en' ? 'SPECIAL PRICE' : 'PRECIO ESPECIAL'}
                   </span>
                 )}
                 <span
@@ -1555,7 +1684,9 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
             <div className="flex items-center justify-center gap-6 mt-2">
               {precioAnterior && (
                 <div className="bg-black/90 border-2 border-red-400 px-6 py-4 rounded-2xl flex flex-col items-center shadow-xl">
-                  <span className="text-xs font-black uppercase text-red-300 tracking-widest">PRECIO ANTES</span>
+                  <span className="text-xs font-black uppercase text-red-300 tracking-widest">
+                    {lang === 'zh' ? '原价' : lang === 'en' ? 'ORIGINAL PRICE' : 'PRECIO ANTES'}
+                  </span>
                   <span className="text-3xl sm:text-5xl font-black text-gray-300 line-through">{precioAnterior}</span>
                 </div>
               )}
@@ -1568,7 +1699,9 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
                   boxShadow: '0 16px 40px rgba(0,0,0,0.85)'
                 }}
               >
-                <span className="text-xs font-black uppercase tracking-widest text-red-700">LLEVÁTELO HOY POR</span>
+                <span className="text-xs font-black uppercase tracking-widest text-red-700">
+                  {lang === 'zh' ? '今日特惠价' : lang === 'en' ? 'TODAY ONLY' : 'LLEVÁTELO HOY POR'}
+                </span>
                 <span className="text-6xl sm:text-8xl font-black tracking-tighter leading-none text-black">
                   {precio}
                 </span>
@@ -1698,7 +1831,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
               {precioAnterior && (
                 <div className="mb-1 text-center">
                   <span className="inline-block bg-black/90 text-gray-300 line-through font-black text-xl sm:text-2xl px-5 py-0.5 rounded-full border-2 border-red-500">
-                    ANTES: {precioAnterior}
+                    {lang === 'zh' ? '原价：' : lang === 'en' ? 'WAS: ' : 'ANTES: '}{precioAnterior}
                   </span>
                 </div>
               )}
@@ -1736,17 +1869,27 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
             <div className="animate-marquee whitespace-nowrap text-sm sm:text-base font-black tracking-widest uppercase">
               <span style={{ color: '#ffffff' }} className="mx-6">🏪 {brandUpper}</span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-              <span style={{ color: '#ffea00' }} className="mx-6">{nota || 'CALIDAD Y ATENCIÓN PERSONALIZADA'}</span>
+              <span style={{ color: '#ffea00' }} className="mx-6">
+                {nota || (lang === 'zh' ? '品质服务 • 欢迎光临选购' : lang === 'en' ? 'QUALITY & PERSONALIZED SERVICE' : 'CALIDAD Y ATENCIÓN PERSONALIZADA')}
+              </span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-              <span style={{ color: '#ffffff' }} className="mx-6">{themeMeta.defaultBanner || '¡CONSULTÁ NUESTRAS OFERTAS DE HOY!'}</span>
+              <span style={{ color: '#ffffff' }} className="mx-6">
+                {themeMeta.defaultBanner || (lang === 'zh' ? '欢迎咨询门店今日特惠！' : lang === 'en' ? 'CHECK OUT TODAY’S DEALS!' : '¡CONSULTÁ NUESTRAS OFERTAS DE HOY!')}
+              </span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-              <span style={{ color: '#ffea00' }} className="mx-6">¡GRACIAS POR ELEGIRNOS!</span>
+              <span style={{ color: '#ffea00' }} className="mx-6">
+                {lang === 'zh' ? '感谢您的光临与支持！' : lang === 'en' ? 'THANK YOU FOR CHOOSING US!' : '¡GRACIAS POR ELEGIRNOS!'}
+              </span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
               <span style={{ color: '#ffffff' }} className="mx-6">🏪 {brandUpper}</span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-              <span style={{ color: '#ffea00' }} className="mx-6">{nota || 'CALIDAD Y ATENCIÓN PERSONALIZADA'}</span>
+              <span style={{ color: '#ffea00' }} className="mx-6">
+                {nota || (lang === 'zh' ? '品质服务 • 欢迎光临选购' : lang === 'en' ? 'QUALITY & PERSONALIZED SERVICE' : 'CALIDAD Y ATENCIÓN PERSONALIZADA')}
+              </span>
               <span style={{ color: '#ffea00' }} className="mx-6">★</span>
-              <span style={{ color: '#ffffff' }} className="mx-6">{themeMeta.defaultBanner || '¡CONSULTÁ NUESTRAS OFERTAS DE HOY!'}</span>
+              <span style={{ color: '#ffffff' }} className="mx-6">
+                {themeMeta.defaultBanner || (lang === 'zh' ? '欢迎咨询门店今日特惠！' : lang === 'en' ? 'CHECK OUT TODAY’S DEALS!' : '¡CONSULTÁ NUESTRAS OFERTAS DE HOY!')}
+              </span>
             </div>
           ) : (
             <div className="animate-marquee whitespace-nowrap text-sm sm:text-base font-black tracking-widest uppercase">

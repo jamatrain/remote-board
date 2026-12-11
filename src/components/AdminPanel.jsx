@@ -703,6 +703,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   // Promotions management with Popup Modal (Dynamic Store Name & Quick Templates)
   const openNewPromoModal = (template = null) => {
     setEditingPromoIndex(null);
+    const defaultNote =
+      storeLang === 'zh'
+        ? `2027 羊年大吉 • ${storeName}`
+        : storeLang === 'en'
+        ? `While supplies last | ${storeName}`
+        : `Hasta agotar stock | ${storeName}`;
+
     if (template && template.id) {
       setPromoDraft({
         tag: template.tag,
@@ -710,10 +717,34 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         subtitulo: template.subtitulo,
         precio: template.precio,
         precioAnterior: template.precioAnterior || '',
-        nota: `Hasta agotar stock | ${storeName}`,
+        nota: template.nota || defaultNote,
         tema: template.tema,
         modelo: template.modelo,
         animacionNivel: template.animacionNivel || 3
+      });
+    } else if (storeLang === 'zh') {
+      setPromoDraft({
+        tag: '2027 新春特惠',
+        titulo: '',
+        subtitulo: `${storeName} • 2027 丁未羊年门店专享优惠`,
+        precio: '¥ 88',
+        precioAnterior: '¥ 128',
+        nota: defaultNote,
+        tema: 'cny',
+        modelo: 'vitrina',
+        animacionNivel: 3
+      });
+    } else if (storeLang === 'en') {
+      setPromoDraft({
+        tag: 'HOT DEAL',
+        titulo: '',
+        subtitulo: `Available today at ${storeName}`,
+        precio: '$ 9.90',
+        precioAnterior: '',
+        nota: defaultNote,
+        tema: 'orange',
+        modelo: 'inclinado',
+        animacionNivel: 3
       });
     } else {
       setPromoDraft({
@@ -722,7 +753,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         subtitulo: `Aprovechá hoy en ${storeName}`,
         precio: '$ 250',
         precioAnterior: '',
-        nota: `Hasta agotar stock | ${storeName}`,
+        nota: defaultNote,
         tema: 'orange',
         modelo: 'inclinado',
         animacionNivel: 3
@@ -882,7 +913,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               {pinError && (
                 <p className="text-xs font-bold text-red-400 mt-2">{pinError}</p>
               )}
-              <p className="text-[11px] text-gray-500 mt-2">PIN inicial por defecto: 1234</p>
+              <p className="text-[11px] text-gray-500 mt-2">
+                {storeLang === 'zh'
+                  ? '请输入管理员提供的 6 位安全 PIN 码'
+                  : storeLang === 'en'
+                  ? 'Enter your assigned 6-digit store PIN'
+                  : 'Ingresá el PIN asignado a tu comercio'}
+              </p>
             </div>
 
             <button
@@ -919,7 +956,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               title="Base de datos persistente en la memoria de este dispositivo"
             >
               <Database className="w-2.5 h-2.5" />
-              <span>Base Local</span>
+              <span>{storeLang === 'zh' ? '本地缓存' : storeLang === 'en' ? 'Local Sync' : 'Base Local'}</span>
             </span>
           </div>
         </div>
@@ -948,7 +985,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             title="Vincular Android TV por QR o Código"
           >
             <QrCode className="w-3.5 h-3.5 text-yellow-400 flex-shrink-0" />
-            <span>Vincular TV</span>
+            <span>{storeLang === 'zh' ? '绑定电视' : storeLang === 'en' ? 'Pair TV' : 'Vincular TV'}</span>
           </button>
 
           {/* Botón Ver TV */}
@@ -960,7 +997,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             title="Abrir pantalla del televisor en nueva pestaña"
           >
             <Tv className="w-3.5 h-3.5 text-blue-200 flex-shrink-0" />
-            <span>Ver TV</span>
+            <span>{t(storeLang, 'header.openTv')}</span>
           </a>
         </div>
       </header>
@@ -974,9 +1011,11 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             <div>
               <span className="text-[11px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                CONTROL REMOTO EN VIVO
+                {t(storeLang, 'remote.title')}
               </span>
-              <h2 className="text-base font-black text-white">Control del Televisor</h2>
+              <h2 className="text-base font-black text-white">
+                {storeLang === 'zh' ? '电视大屏控制中心' : storeLang === 'en' ? 'TV Screen Controller' : 'Control del Televisor'}
+              </h2>
             </div>
             <div className="flex items-center gap-2">
               {tvControlStatus ? (
@@ -992,12 +1031,12 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   {data?.isPaused ? (
                     <>
                       <Pause className="w-3 h-3 fill-black" />
-                      PAUSADO
+                      {t(storeLang, 'tv.paused')}
                     </>
                   ) : (
                     <>
                       <Play className="w-3 h-3 fill-emerald-300" />
-                      EN GIRO (PLAY)
+                      {storeLang === 'zh' ? '轮播中 (PLAY)' : storeLang === 'en' ? 'PLAYING' : 'EN GIRO (PLAY)'}
                     </>
                   )}
                 </span>
@@ -1039,7 +1078,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               className="flex items-center justify-center gap-1.5 py-3 px-3 bg-gray-800 active:bg-gray-700 hover:bg-gray-750 text-white rounded-xl font-black text-sm shadow-md border border-gray-700 transition"
             >
               <SkipBack className="w-4 h-4 text-gray-300" />
-              Anterior
+              {t(storeLang, 'remote.prev')}
             </button>
 
             {data?.isPaused ? (
@@ -1049,7 +1088,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 className="flex items-center justify-center gap-1.5 py-3 px-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 active:scale-95 text-black rounded-xl font-black text-sm shadow-lg ring-2 ring-emerald-400/50 transition"
               >
                 <Play className="w-4 h-4 fill-black" />
-                Reanudar
+                {t(storeLang, 'remote.resume')}
               </button>
             ) : (
               <button
@@ -1058,7 +1097,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 className="flex items-center justify-center gap-1.5 py-3 px-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 active:scale-95 text-black rounded-xl font-black text-sm shadow-lg ring-2 ring-amber-400/50 transition"
               >
                 <Pause className="w-4 h-4 fill-black" />
-                Pausar
+                {t(storeLang, 'remote.pause')}
               </button>
             )}
 
@@ -1067,7 +1106,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               onClick={() => sendTvControl('next')}
               className="flex items-center justify-center gap-1.5 py-3 px-3 bg-emerald-600 active:bg-emerald-700 text-white rounded-xl font-black text-sm shadow-md transition"
             >
-              Siguiente
+              {t(storeLang, 'remote.next')}
               <SkipForward className="w-4 h-4 text-white" />
             </button>
           </div>
@@ -1077,12 +1116,20 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             {data?.isPaused ? (
               <p className="text-[11px] font-bold text-amber-300 flex items-center justify-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-400 inline-block animate-ping" />
-                El televisor está fijo en esta pantalla. Tocá "Reanudar" para que vuelva a rotar solo.
+                {storeLang === 'zh'
+                  ? '电视已锁定在当前画面。点击“继续轮播”恢复自动播放。'
+                  : storeLang === 'en'
+                  ? 'TV is paused on this slide. Tap "Resume" to restart automatic rotation.'
+                  : 'El televisor está fijo en esta pantalla. Tocá "Reanudar" para que vuelva a rotar solo.'}
               </p>
             ) : (
               <p className="text-[11px] font-medium text-emerald-300/90 flex items-center justify-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-                El televisor está rotando automáticamente cada pantalla cada {data?.rotationSeconds || (isComercio ? 20 : 60)} segundos.
+                {storeLang === 'zh'
+                  ? `电视正在自动轮播，每页停留 ${data?.rotationSeconds || 20} 秒。`
+                  : storeLang === 'en'
+                  ? `TV is auto-rotating every ${data?.rotationSeconds || 20} seconds.`
+                  : `El televisor está rotando automáticamente cada pantalla cada ${data?.rotationSeconds || (isComercio ? 20 : 60)} segundos.`}
               </p>
             )}
           </div>
@@ -1090,7 +1137,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           {/* Accesos rápidos a pantallas en vivo (separado según Kiosko vs Comercio) */}
           <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5">
             <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-              {isComercio ? 'Mostrar anuncio específico en el TV ahora:' : 'Mostrar sorteo o promoción ahora:'}
+              {storeLang === 'zh'
+                ? '一键在电视上立即展示指定画面：'
+                : storeLang === 'en'
+                ? 'Jump straight to a screen on TV:'
+                : isComercio
+                ? 'Mostrar anuncio específico en el TV ahora:'
+                : 'Mostrar sorteo o promoción ahora:'}
             </span>
             {isComercio ? (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
@@ -1112,11 +1165,17 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     onClick={() => sendTvControl('goto', null, 'mediosPago')}
                     className="px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 active:bg-sky-500 active:text-black text-xs font-black text-sky-300 rounded-lg whitespace-nowrap border border-sky-400/50 shadow-sm transition"
                   >
-                    💳 Medios de Pago
+                    💳 {t(storeLang, 'tab.payments')}
                   </button>
                 )}
                 {(!data.promociones || data.promociones.filter((p) => p && p.active !== false).length === 0) && !data.mediosPago?.enabled && (
-                  <span className="text-xs text-gray-500 italic">Creá una oferta abajo para saltar directo desde acá.</span>
+                  <span className="text-xs text-gray-500 italic">
+                    {storeLang === 'zh'
+                      ? '在下方创建促销海报后即可在此一键投屏。'
+                      : storeLang === 'en'
+                      ? 'Create a promo below to jump to it directly from here.'
+                      : 'Creá una oferta abajo para saltar directo desde acá.'}
+                  </span>
                 )}
               </div>
             ) : (
@@ -1931,7 +1990,11 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   {storeName}
                 </h2>
                 <p className="text-xs text-gray-400">
-                  Estudio de cartelería digital con vista previa real 16:9 para el televisor
+                  {storeLang === 'zh'
+                    ? '16:9 实时预览数字标牌海报工坊（支持 2027 羊年春节主题）'
+                    : storeLang === 'en'
+                    ? '16:9 live digital signage studio for your TV'
+                    : 'Estudio de cartelería digital con vista previa real 16:9 para el televisor'}
                 </p>
               </div>
 
@@ -1941,7 +2004,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl transition shadow-lg"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                Nuevo Anuncio
+                {t(storeLang, 'promo.newBtn')}
               </button>
             </div>
 
@@ -2463,23 +2526,24 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="flex items-center gap-2">
                   <Database className="w-4 h-4 text-emerald-400" />
                   <span className="text-xs font-black text-white uppercase tracking-wider">
-                    Base de Datos Local (Este Dispositivo)
+                    {t(storeLang, 'cfg.backupTitle')}
                   </span>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" />
-                  Persistente
+                  {storeLang === 'zh' ? '持久化缓存' : 'Persistente'}
                 </span>
               </div>
 
               <p className="text-xs text-gray-300 leading-relaxed">
-                Toda tu configuración (ofertas, precios, tiempos de rotación y temas) se guarda en la memoria de este dispositivo.
-                Aunque el servidor de Render se apague o reinicie, tus datos se restauran solos automáticamente.
+                {storeLang === 'zh'
+                  ? '您的所有配置（促销海报、价格、轮播时长与收款方式）均已安全缓存在本设备中，云端自动同步不丢失。'
+                  : 'Toda tu configuración (ofertas, precios, tiempos de rotación y temas) se guarda en la memoria de este dispositivo. Aunque el servidor de Render se apague o reinicie, tus datos se restauran solos automáticamente.'}
               </p>
 
               {localSavedDate && (
                 <div className="text-[11px] text-gray-400 bg-black/40 px-3 py-1.5 rounded-lg flex items-center justify-between">
-                  <span>Último guardado local:</span>
+                  <span>{storeLang === 'zh' ? '上次本地保存时间：' : 'Último guardado local:'}</span>
                   <strong className="text-yellow-300 font-mono">{localSavedDate}</strong>
                 </div>
               )}
@@ -2493,7 +2557,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   title="Descargar archivo JSON con toda tu configuración"
                 >
                   <Download className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Descargar Copia</span>
+                  <span>{t(storeLang, 'cfg.exportBtn')}</span>
                 </button>
 
                 <button
@@ -2503,7 +2567,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   title="Restaurar configuración desde un archivo JSON"
                 >
                   <Upload className="w-3.5 h-3.5 text-yellow-400" />
-                  <span>Restaurar Copia</span>
+                  <span>{t(storeLang, 'cfg.importBtn')}</span>
                 </button>
               </div>
 
@@ -2538,18 +2602,24 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="flex items-center gap-2">
                   <QrCode className="w-4 h-4 text-yellow-400" />
                   <span className="text-xs font-black text-white uppercase tracking-wider">
-                    Vinculación Android TV (QR / Código)
+                    {t(storeLang, 'cfg.pairTitle')}
                   </span>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                   {tvSyncInfo?.connectedTvs > 0
-                    ? `🟢 ${tvSyncInfo.connectedTvs} TV online`
+                    ? storeLang === 'zh'
+                      ? `🟢 ${tvSyncInfo.connectedTvs} 台电视在线`
+                      : `🟢 ${tvSyncInfo.connectedTvs} TV online`
+                    : storeLang === 'zh'
+                    ? '待绑定'
                     : 'Listo para vincular'}
                 </span>
               </div>
 
               <p className="text-xs text-gray-300 leading-relaxed">
-                Vinculá tu pantalla <strong>Remote Board TV</strong> escaneando el QR con la cámara de tu iPhone o ingresando el Código TV que aparece en pantalla. También podés desvincularla remotamente para volver al QR.
+                {storeLang === 'zh'
+                  ? '使用手机扫描电视上的二维码或输入电视绑定码即可完成关联，也可随时远程解绑电视屏幕。'
+                  : 'Vinculá tu pantalla Remote Board TV escaneando el QR con la cámara de tu iPhone o ingresando el Código TV que aparece en pantalla. También podés desvincularla remotamente para volver al QR.'}
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
@@ -2562,7 +2632,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   className="flex-1 px-4 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-black rounded-xl text-xs font-black shadow transition active:scale-95 flex items-center justify-center gap-1.5"
                 >
                   <QrCode className="w-4 h-4" />
-                  <span>Vincular TV con Código / QR</span>
+                  <span>{storeLang === 'zh' ? '扫码 / 输入代码绑定电视' : 'Vincular TV con Código / QR'}</span>
                 </button>
                 <button
                   type="button"
@@ -2570,7 +2640,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   className="flex-1 px-4 py-2.5 bg-red-950/80 hover:bg-red-900 text-red-200 rounded-xl text-xs font-black border border-red-500/40 shadow transition active:scale-95 flex items-center justify-center gap-1.5"
                 >
                   <Unlink className="w-4 h-4 text-red-400" />
-                  <span>Desvincular TV (Volver al QR)</span>
+                  <span>{t(storeLang, 'cfg.unpairBtn')}</span>
                 </button>
               </div>
             </div>
@@ -2595,17 +2665,17 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             {saving ? (
               <>
                 <RotateCw className="w-5 h-5 animate-spin" />
-                Guardando...
+                {t(storeLang, 'header.saving')}
               </>
             ) : saveSuccess ? (
               <>
                 <Check className="w-5 h-5" />
-                ¡Pantalla Actualizada!
+                {t(storeLang, 'header.saved')}
               </>
             ) : (
               <>
                 <Save className="w-5 h-5" />
-                Guardar y Actualizar TV
+                {t(storeLang, 'promo.saveAndSend')}
               </>
             )}
           </button>
@@ -2858,11 +2928,20 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 {/* 3. Variante de Diseño (6 Layouts) */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                    📐 Variante de Diseño ({PROMO_MODELS.length} Estilos)
+                    📐 {t(storeLang, 'promo.modelLabel')} ({PROMO_MODELS.length})
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {PROMO_MODELS.map((m) => {
                       const isSel = (promoDraft.modelo || 'inclinado') === m.id;
+                      const zhModels = {
+                        inclinado: { title: '⚡ 醒目斜切', desc: '悬浮大号特惠价' },
+                        clasico: { title: '🏷️ 经典居中', desc: '远距离高清大字' },
+                        dividido: { title: '📦 左右双栏', desc: '左文案右大价格' },
+                        urgencia: { title: '🚨 限时清仓', desc: '原价与特惠对比' },
+                        vitrina: { title: '💎 精品橱窗', desc: '黑金尊享边框' },
+                        lista: { title: '📋 价目菜单', desc: '用 | 分隔多行菜品' }
+                      };
+                      const displayM = storeLang === 'zh' && zhModels[m.id] ? zhModels[m.id] : m;
                       return (
                         <button
                           key={m.id}
@@ -2874,8 +2953,8 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                               : 'bg-gray-950/70 border-gray-800 text-gray-400 hover:border-gray-700'
                           }`}
                         >
-                          <span className="text-xs font-black block text-white">{m.title}</span>
-                          <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{m.desc}</span>
+                          <span className="text-xs font-black block text-white">{displayM.title}</span>
+                          <span className="text-[10px] text-gray-400 block mt-0.5 leading-tight">{displayM.desc}</span>
                         </button>
                       );
                     })}
@@ -2886,20 +2965,29 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                      ✨ Intensidad de Animación del Cartel
+                      ✨ {t(storeLang, 'promo.animLabel')}
                     </label>
                     <span className="text-[11px] font-black text-emerald-400">
-                      Nivel {promoDraft.animacionNivel || 3} / 5
+                      {storeLang === 'zh' ? `等级 ${promoDraft.animacionNivel || 3} / 5` : `Nivel ${promoDraft.animacionNivel || 3} / 5`}
                     </span>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5">
-                    {[
-                      { level: 1, label: '1', desc: 'Suave' },
-                      { level: 2, label: '2', desc: 'Media' },
-                      { level: 3, label: '3', desc: 'Fuerte' },
-                      { level: 4, label: '4', desc: 'Alta' },
-                      { level: 5, label: '5', desc: 'Máxima' }
-                    ].map((opt) => {
+                    {(storeLang === 'zh'
+                      ? [
+                          { level: 1, label: '1', desc: '柔和' },
+                          { level: 2, label: '2', desc: '适中' },
+                          { level: 3, label: '3', desc: '较强' },
+                          { level: 4, label: '4', desc: '强烈' },
+                          { level: 5, label: '5', desc: '极强' }
+                        ]
+                      : [
+                          { level: 1, label: '1', desc: 'Suave' },
+                          { level: 2, label: '2', desc: 'Media' },
+                          { level: 3, label: '3', desc: 'Fuerte' },
+                          { level: 4, label: '4', desc: 'Alta' },
+                          { level: 5, label: '5', desc: 'Máxima' }
+                        ]
+                    ).map((opt) => {
                       const isSel = Number(promoDraft.animacionNivel || 3) === opt.level;
                       return (
                         <button
@@ -2926,17 +3014,19 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-1.5">
                     <Tag className="w-3.5 h-3.5 text-amber-400" />
-                    Etiqueta Superior
+                    {t(storeLang, 'promo.tagLabel')}
                   </label>
                   <input
                     type="text"
                     value={promoDraft.tag}
                     onChange={(e) => setPromoDraft({ ...promoDraft, tag: e.target.value })}
-                    placeholder="SUPER PROMO, LIQUIDACIÓN, ESPECIAL NAVIDAD..."
+                    placeholder={storeLang === 'zh' ? '例如：2027 新春特惠、双11直降、今日买一送一...' : 'SUPER PROMO, LIQUIDACIÓN, ESPECIAL NAVIDAD...'}
                     className="w-full bg-gray-950 text-white text-xs font-bold py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                   <div className="flex flex-wrap gap-1 pt-0.5">
-                    {(isComercio
+                    {(storeLang === 'zh'
+                      ? ['🏮 2027 新春特惠', '🛍️ 双11狂欢', '🥮 中秋礼盒', '🔥 今日特惠', '买一送一', '新品上市']
+                      : isComercio
                       ? ['OFERTA DE HOY', 'LIQUIDACIÓN', '🎄 NAVIDAD', '2x1 HOY', 'NUEVO INGRESO', 'COMBO']
                       : ['SUPER PROMO', 'OFERTA DE HOY', 'COMBO', '🎄 NAVIDAD', 'BEBIDAS', 'GOLOSINAS']
                     ).map((sug) => (
@@ -2955,14 +3045,14 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 {/* Título del Producto */}
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-yellow-400 uppercase tracking-wider">
-                    Título Principal (Grande) *
+                    {t(storeLang, 'promo.titleLabel')} *
                   </label>
                   <input
                     type="text"
                     required
                     value={promoDraft.titulo}
                     onChange={(e) => setPromoDraft({ ...promoDraft, titulo: e.target.value })}
-                    placeholder="Ej: Liquidación Invierno 40% OFF o Combo Familiar"
+                    placeholder={storeLang === 'zh' ? '例如：2027 丁未羊年新春大礼包 / 招牌现烤套餐' : 'Ej: Liquidación Invierno 40% OFF o Combo Familiar'}
                     className="w-full bg-gray-950 text-white font-extrabold text-sm sm:text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
@@ -2971,26 +3061,26 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                      Precio Oferta ($)
+                      {t(storeLang, 'promo.priceLabel')}
                     </label>
                     <input
                       type="text"
                       value={promoDraft.precio}
                       onChange={(e) => setPromoDraft({ ...promoDraft, precio: e.target.value })}
-                      placeholder="Ej: $ 590 o 2 x $ 990"
+                      placeholder={storeLang === 'zh' ? '例如：¥ 88 或 2件 ¥ 158' : 'Ej: $ 590 o 2 x $ 990'}
                       className="w-full bg-gray-950 text-yellow-300 font-mono font-black text-base py-2 px-3 rounded-xl border border-gray-700 focus:border-emerald-400 outline-none"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                      Precio Antes (Opcional)
+                      {t(storeLang, 'promo.oldPriceLabel')}
                     </label>
                     <input
                       type="text"
                       value={promoDraft.precioAnterior || ''}
                       onChange={(e) => setPromoDraft({ ...promoDraft, precioAnterior: e.target.value })}
-                      placeholder="Ej: $ 890 (sale tachado)"
+                      placeholder={storeLang === 'zh' ? '例如：¥ 168（划线原价）' : 'Ej: $ 890 (sale tachado)'}
                       className="w-full bg-gray-950 text-gray-300 font-mono font-bold text-sm py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                     />
                   </div>
@@ -3000,8 +3090,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-gray-300 uppercase tracking-wider">
                     {promoDraft.modelo === 'lista'
-                      ? 'Ítems de la Pizarra (separá cada ítem con | )'
-                      : 'Frase de Bajada / Detalle'}
+                      ? storeLang === 'zh'
+                        ? '菜单 / 价目表项目（使用 | 分隔每行）'
+                        : 'Ítems de la Pizarra (separá cada ítem con | )'
+                      : t(storeLang, 'promo.subLabel')}
                   </label>
                   <input
                     type="text"
@@ -3009,7 +3101,11 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     onChange={(e) => setPromoDraft({ ...promoDraft, subtitulo: e.target.value })}
                     placeholder={
                       promoDraft.modelo === 'lista'
-                        ? 'Ej: Pan Flauta $ 65 | Bizcochos x6 $ 140 | Café $ 90'
+                        ? storeLang === 'zh'
+                          ? '例如：生椰拿铁 ¥22 | 现烤牛角包 ¥18 | 杨枝甘露 ¥25'
+                          : 'Ej: Pan Flauta $ 65 | Bizcochos x6 $ 140 | Café $ 90'
+                        : storeLang === 'zh'
+                        ? `${storeName} • 门店限时特惠`
                         : `Aprovechá hoy en ${storeName}`
                     }
                     className="w-full bg-gray-950 text-white text-xs font-medium py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
@@ -3019,13 +3115,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 {/* Pie de Pantalla */}
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                    Cinta Inferior (Nota)
+                    {t(storeLang, 'promo.noteLabel')}
                   </label>
                   <input
                     type="text"
                     value={promoDraft.nota}
                     onChange={(e) => setPromoDraft({ ...promoDraft, nota: e.target.value })}
-                    placeholder={`Hasta agotar stock | ${storeName}`}
+                    placeholder={storeLang === 'zh' ? `限量供应 • ${storeName}` : `Hasta agotar stock | ${storeName}`}
                     className="w-full bg-gray-950 text-gray-300 text-xs py-2 px-3 rounded-xl border border-gray-700 focus:border-amber-400 outline-none"
                   />
                 </div>
@@ -3037,14 +3133,14 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     onClick={() => setPromoModalOpen(false)}
                     className="px-4 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-xs font-bold transition"
                   >
-                    Cancelar
+                    {storeLang === 'zh' ? '取消' : storeLang === 'en' ? 'Cancel' : 'Cancelar'}
                   </button>
                   <button
                     type="submit"
                     className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition active:scale-95 flex items-center gap-1.5"
                   >
                     <Check className="w-4 h-4 stroke-[3]" />
-                    {editingPromoIndex !== null ? 'Guardar Cambios' : 'Publicar en la Tele'}
+                    {t(storeLang, 'promo.saveAndSend')}
                   </button>
                 </div>
               </div>
@@ -3060,7 +3156,9 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             <div className="flex items-center justify-between border-b border-gray-800 pb-3 mb-4">
               <div className="flex items-center gap-2">
                 <QrCode className="w-5 h-5 text-yellow-400" />
-                <h3 className="text-base font-black text-white">Vincular Televisor</h3>
+                <h3 className="text-base font-black text-white">
+                  {storeLang === 'zh' ? '扫码或输入代码绑定电视' : 'Vincular Televisor'}
+                </h3>
               </div>
               <button
                 type="button"
@@ -3072,7 +3170,11 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             </div>
 
             <p className="text-xs text-gray-300 leading-relaxed mb-4">
-              Ingresá el <strong>Código TV</strong> que figura arriba a la derecha en la pantalla de tu televisor para vincularlo directo a <strong className="text-yellow-300">{storeName}</strong> (sin volver a escribir tu PIN).
+              {storeLang === 'zh' ? (
+                <>请输入电视屏幕右上角显示的 <strong>电视绑定码</strong>，即可直接绑定到 <strong className="text-yellow-300">{storeName}</strong>。</>
+              ) : (
+                <>Ingresá el <strong>Código TV</strong> que figura arriba a la derecha en la pantalla de tu televisor para vincularlo directo a <strong className="text-yellow-300">{storeName}</strong> (sin volver a escribir tu PIN).</>
+              )}
             </p>
 
             <form onSubmit={handlePairTvSubmit} className="space-y-3">

@@ -273,9 +273,9 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
                   backgroundColor: AppTheme.emerald,
                   foregroundColor: Colors.black,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text(
-                    'Nueva Promo',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  label: Text(
+                    board.language == 'zh' ? '新建促销' : 'Nueva Promo',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 )
               : null,
@@ -284,21 +284,21 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
             backgroundColor: AppTheme.surfaceDark,
             indicatorColor: AppTheme.emerald.withValues(alpha: 0.22),
             onDestinationSelected: (i) => setState(() => _tabIndex = i),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.campaign_outlined),
-                selectedIcon: Icon(Icons.campaign_rounded),
-                label: 'Publicidad & TV',
+                icon: const Icon(Icons.campaign_outlined),
+                selectedIcon: const Icon(Icons.campaign_rounded),
+                label: board.language == 'zh' ? '促销与遥控' : 'Publicidad & TV',
               ),
               NavigationDestination(
-                icon: Icon(Icons.credit_card_outlined),
-                selectedIcon: Icon(Icons.credit_card_rounded),
-                label: 'Medios de Pago',
+                icon: const Icon(Icons.credit_card_outlined),
+                selectedIcon: const Icon(Icons.credit_card_rounded),
+                label: AppStrings.t(board.language, 'tab.payments'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.tune_outlined),
-                selectedIcon: Icon(Icons.tune_rounded),
-                label: 'Ajustes',
+                icon: const Icon(Icons.tune_outlined),
+                selectedIcon: const Icon(Icons.tune_rounded),
+                label: AppStrings.t(board.language, 'tab.settings'),
               ),
             ],
           ),

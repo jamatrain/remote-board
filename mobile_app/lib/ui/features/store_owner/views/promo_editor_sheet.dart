@@ -180,9 +180,11 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
 
                     TextField(
                       controller: _tagCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Etiqueta superior',
-                        hintText: 'ej. CYBER WEEK, LIQUIDACIÓN, 2x1',
+                      decoration: InputDecoration(
+                        labelText: widget.language == 'zh' ? '顶部标签' : 'Etiqueta superior',
+                        hintText: widget.language == 'zh'
+                            ? '例如：2027 新春特惠、双11狂欢、买一送一'
+                            : 'ej. CYBER WEEK, LIQUIDACIÓN, 2x1',
                       ),
                       onChanged: (v) =>
                           setState(() => _draft = _draft.copyWith(tag: v)),
@@ -191,9 +193,11 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
 
                     TextField(
                       controller: _titleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Título principal *',
-                        hintText: 'ej. 2x1 en Bizcochos Calentitos',
+                      decoration: InputDecoration(
+                        labelText: widget.language == 'zh' ? '主标题 *' : 'Título principal *',
+                        hintText: widget.language == 'zh'
+                            ? '例如：2027 丁未羊年新春礼盒'
+                            : 'ej. 2x1 en Bizcochos Calentitos',
                       ),
                       onChanged: (v) =>
                           setState(() => _draft = _draft.copyWith(titulo: v)),
@@ -202,8 +206,8 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
 
                     TextField(
                       controller: _subtitleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Subtítulo / Descripción',
+                      decoration: InputDecoration(
+                        labelText: widget.language == 'zh' ? '副标题 / 活动详情' : 'Subtítulo / Descripción',
                       ),
                       onChanged: (v) => setState(
                         () => _draft = _draft.copyWith(subtitulo: v),
@@ -216,9 +220,9 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                         Expanded(
                           child: TextField(
                             controller: _priceCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Precio actual',
-                              hintText: r'$ 190',
+                            decoration: InputDecoration(
+                              labelText: widget.language == 'zh' ? '活动价 (¥)' : 'Precio actual',
+                              hintText: widget.language == 'zh' ? '¥ 88' : r'$ 190',
                             ),
                             onChanged: (v) => setState(
                               () => _draft = _draft.copyWith(precio: v),
@@ -229,9 +233,9 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                         Expanded(
                           child: TextField(
                             controller: _oldPriceCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Precio anterior (opcional)',
-                              hintText: r'$ 280',
+                            decoration: InputDecoration(
+                              labelText: widget.language == 'zh' ? '划线原价（选填）' : 'Precio anterior (opcional)',
+                              hintText: widget.language == 'zh' ? '¥ 168' : r'$ 280',
                             ),
                             onChanged: (v) => setState(
                               () => _draft = _draft.copyWith(precioAnterior: v),
@@ -244,9 +248,11 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
 
                     TextField(
                       controller: _noteCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Nota al pie',
-                        hintText: 'ej. Solo por hoy • Efectivo o Débito',
+                      decoration: InputDecoration(
+                        labelText: widget.language == 'zh' ? '底部备注' : 'Nota al pie',
+                        hintText: widget.language == 'zh'
+                            ? '例如：2027 羊年大吉 • 限量供应'
+                            : 'ej. Solo por hoy • Efectivo o Débito',
                       ),
                       onChanged: (v) =>
                           setState(() => _draft = _draft.copyWith(nota: v)),
@@ -256,16 +262,16 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'INTENSIDAD DE ANIMACIÓN (1 AL 5)',
-                          style: TextStyle(
+                        Text(
+                          widget.language == 'zh' ? '动态脉冲强度（1 至 5 级）' : 'INTENSIDAD DE ANIMACIÓN (1 AL 5)',
+                          style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.gold,
                           ),
                         ),
                         Text(
-                          'Nivel ${_draft.animacionNivel} / 5',
+                          widget.language == 'zh' ? '等级 ${_draft.animacionNivel} / 5' : 'Nivel ${_draft.animacionNivel} / 5',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
@@ -277,13 +283,21 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        for (final (lvl, lbl) in const [
-                          (1, 'Suave'),
-                          (2, 'Media'),
-                          (3, 'Fuerte'),
-                          (4, 'Alta'),
-                          (5, 'Máx.'),
-                        ])
+                        for (final (lvl, lbl) in (widget.language == 'zh'
+                            ? const [
+                                (1, '柔和'),
+                                (2, '适中'),
+                                (3, '较强'),
+                                (4, '强烈'),
+                                (5, '极强'),
+                              ]
+                            : const [
+                                (1, 'Suave'),
+                                (2, 'Media'),
+                                (3, 'Fuerte'),
+                                (4, 'Alta'),
+                                (5, 'Máx.'),
+                              ]))
                           Expanded(
                             child: Padding(
                               padding:
@@ -346,9 +360,9 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
 
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Mostrar esta publicidad en la TV',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      title: Text(
+                        widget.language == 'zh' ? '在电视轮播中显示此海报' : 'Mostrar esta publicidad en la TV',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       value: _draft.active,
                       onChanged: (v) =>

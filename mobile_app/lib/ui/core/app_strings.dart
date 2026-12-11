@@ -126,7 +126,7 @@ class AppStrings {
       return [
         const PromoThemeMeta(
           id: 'cny',
-          label: '春节大吉',
+          label: '2027 羊年春节',
           emoji: '🏮',
           isSeasonal: true,
           gradient: [Color(0xFF7F1D1D), Color(0xFFDC2626), Color(0xFF92400E)],

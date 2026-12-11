@@ -164,7 +164,7 @@ export function getLocalizedThemeText(themeId, lang = 'es') {
       emerald: { label: '🍀 Emerald' }
     },
     zh: {
-      cny: { label: '🏮 春节大吉', banner: '🏮 新春大吉 • 喜迎春节特惠 🧧' },
+      cny: { label: '🏮 2027 羊年春节', banner: '🏮 2027 丁未羊年 • 新春大吉 • 喜迎春节特惠 🧧' },
       double11: { label: '🛍️ 双11狂欢', banner: '🔥 双11购物狂欢节 • 全场抄底直降 ⚡' },
       midautumn: { label: '🥮 中秋佳节', banner: '🌕 花好月圆 • 中秋礼盒特惠 🥮' },
       navidad: { label: '🎄 节日特惠', banner: '🎄 节日限定狂欢 • 礼盒特惠 ✨' },
@@ -190,13 +190,13 @@ export function getLocalizedQuickTemplates(lang = 'es') {
     return [
       {
         id: 'tpl-cny',
-        label: '🏮 春节大吉',
-        tag: '新春特惠',
-        titulo: '新春鸿运团圆礼盒',
+        label: '🏮 2027 羊年春节',
+        tag: '2027 新春特惠',
+        titulo: '2027 丁未羊年新春礼盒',
         subtitulo: '精选年货礼袋 + 吉祥坚果 + 贺岁好礼',
         precio: '¥ 168',
         precioAnterior: '¥ 238',
-        nota: '新春限量发售 • 恭贺新禧',
+        nota: '2027 羊年大吉 • 新春限量发售',
         tema: 'cny',
         modelo: 'vitrina'
       },
