@@ -2,6 +2,7 @@ class StoreSummary {
   const StoreSummary({
     required this.slug,
     required this.storeType,
+    this.language = 'es',
     required this.nombreComercio,
     required this.planStatus,
     required this.isPaused,
@@ -16,6 +17,7 @@ class StoreSummary {
 
   final String slug;
   final String storeType; // 'comercio' | 'kiosko'
+  final String language; // 'es' | 'en' | 'zh'
   final String nombreComercio;
   final String planStatus; // 'active' | 'trial' | 'past_due' | 'suspended'
   final bool isPaused;
@@ -34,6 +36,7 @@ class StoreSummary {
     return StoreSummary(
       slug: (json['slug'] ?? '').toString(),
       storeType: (json['storeType'] ?? 'comercio').toString(),
+      language: (json['language'] ?? 'es').toString(),
       nombreComercio: (json['nombreComercio'] ?? json['slug'] ?? '').toString(),
       planStatus: (json['planStatus'] ?? 'active').toString(),
       isPaused: json['isPaused'] == true,

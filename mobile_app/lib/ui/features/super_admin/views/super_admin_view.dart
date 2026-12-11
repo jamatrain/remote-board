@@ -44,8 +44,9 @@ class _SuperAdminViewState extends State<SuperAdminView> {
   Future<void> _openCreateStoreSheet() async {
     final nameCtrl = TextEditingController();
     final slugCtrl = TextEditingController();
-    final pinCtrl = TextEditingController(text: '1234');
+    final pinCtrl = TextEditingController(text: '123456');
     String storeType = 'comercio';
+    String language = 'es';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -80,14 +81,39 @@ class _SuperAdminViewState extends State<SuperAdminView> {
                     SegmentedButton<String>(
                       segments: const [
                         ButtonSegment(
+                          value: 'es',
+                          label: Text('🇪🇸 ES'),
+                        ),
+                        ButtonSegment(
+                          value: 'en',
+                          label: Text('🇺🇸 EN'),
+                        ),
+                        ButtonSegment(
+                          value: 'zh',
+                          label: Text('🇨🇳 中文'),
+                        ),
+                      ],
+                      selected: {language},
+                      onSelectionChanged: (selection) {
+                        setModalState(() {
+                          language = selection.first;
+                          if (language != 'es') storeType = 'comercio';
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<String>(
+                      segments: [
+                        const ButtonSegment(
                           value: 'comercio',
                           icon: Icon(Icons.campaign_rounded),
                           label: Text('Comercio (Publicidad)'),
                         ),
                         ButtonSegment(
                           value: 'kiosko',
-                          icon: Icon(Icons.casino_rounded),
-                          label: Text('Kiosko (Juegos)'),
+                          enabled: language == 'es',
+                          icon: const Icon(Icons.casino_rounded),
+                          label: const Text('Kiosko (Juegos)'),
                         ),
                       ],
                       selected: {storeType},
@@ -123,9 +149,9 @@ class _SuperAdminViewState extends State<SuperAdminView> {
                     TextField(
                       controller: pinCtrl,
                       keyboardType: TextInputType.number,
-                      maxLength: 4,
+                      maxLength: 6,
                       decoration: const InputDecoration(
-                        labelText: 'PIN inicial (4 dígitos)',
+                        labelText: 'PIN inicial (6 dígitos recomendados)',
                         counterText: '',
                       ),
                     ),
@@ -140,7 +166,8 @@ class _SuperAdminViewState extends State<SuperAdminView> {
                               ? nameCtrl.text.trim()
                               : slugCtrl.text.trim(),
                           pin: pinCtrl.text.trim(),
-                          storeType: storeType,
+                          storeType: language != 'es' ? 'comercio' : storeType,
+                          language: language,
                         );
                         if (err != null) {
                           _showSnack(err, isError: true);
@@ -171,11 +198,11 @@ class _SuperAdminViewState extends State<SuperAdminView> {
         content: TextField(
           controller: pinCtrl,
           keyboardType: TextInputType.number,
-          maxLength: 4,
+          maxLength: 6,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Nuevo PIN de 4 dígitos',
-            hintText: '1234',
+            labelText: 'Nuevo PIN (4 a 6 dígitos)',
+            hintText: '739148',
           ),
         ),
         actions: [
@@ -191,7 +218,9 @@ class _SuperAdminViewState extends State<SuperAdminView> {
       ),
     );
 
-    if (confirmed == true && pinCtrl.text.trim().length == 4) {
+    if (confirmed == true &&
+        pinCtrl.text.trim().length >= 4 &&
+        pinCtrl.text.trim().length <= 6) {
       final err =
           await widget.viewModel.resetPin(store.slug, pinCtrl.text.trim());
       if (err != null) {

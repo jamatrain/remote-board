@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { Readable } from 'stream';
@@ -22,13 +23,65 @@ const INTERNAL_SYNC_SECRET = process.env.SYNC_SECRET || MASTER_ADMIN_KEY;
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
-// Prevent TV browser from caching outdated HTML/JS bundles
+// Security headers & prevent TV browser from caching outdated HTML/JS bundles
+app.set('trust proxy', 1);
 app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
   next();
 });
+
+// ============================================================================
+// PROTECCIÓN ANTI-FUERZA BRUTA (RATE LIMITER EN MEMORIA POR IP PARA PIN / SUPERADMIN)
+// ============================================================================
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_FAILURES = 12;
+const authFailuresByIp = new Map(); // Map<ip, { count, resetAt }>
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function isIpRateLimited(req) {
+  const ip = getClientIp(req);
+  const entry = authFailuresByIp.get(ip);
+  if (!entry) return false;
+  if (Date.now() > entry.resetAt) {
+    authFailuresByIp.delete(ip);
+    return false;
+  }
+  return entry.count >= AUTH_MAX_FAILURES;
+}
+
+function recordAuthFailure(req) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const entry = authFailuresByIp.get(ip);
+  if (!entry || now > entry.resetAt) {
+    authFailuresByIp.set(ip, { count: 1, resetAt: now + AUTH_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearAuthFailure(req) {
+  authFailuresByIp.delete(getClientIp(req));
+}
+
+function safeSecretEqual(provided, expected) {
+  const a = Buffer.from(String(provided || '').trim(), 'utf8');
+  const b = Buffer.from(String(expected || '').trim(), 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 // Helper: Resolve storeSlug from path param, query string, header or default ('belvedere')
 function resolveRequestSlug(req) {
@@ -129,6 +182,12 @@ function broadcastStoreDeleted(slug) {
 // MIDDLEWARES DE SEGURIDAD (PIN POR COMERCIO & MASTER KEY SUPERADMIN)
 // ============================================================================
 function verifyStorePinMiddleware(req, res, next) {
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Demasiados intentos fallidos. Esperá 15 minutos antes de reintentar.'
+    });
+  }
   const slug = resolveRequestSlug(req);
   const store = storeRepository.getStore(slug);
   if (!store) {
@@ -143,17 +202,27 @@ function verifyStorePinMiddleware(req, res, next) {
   }
   const providedPin = req.headers['x-admin-pin'] || req.body?.adminPin || req.query?.pin;
   if (!storeRepository.verifyStorePin(slug, providedPin)) {
+    recordAuthFailure(req);
     return res.status(401).json({ success: false, error: 'PIN de seguridad incorrecto' });
   }
+  clearAuthFailure(req);
   req.storeSlug = slug;
   next();
 }
 
 function verifyMasterAdminMiddleware(req, res, next) {
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Demasiados intentos fallidos. Esperá 15 minutos.'
+    });
+  }
   const key = req.headers['x-master-key'] || req.query?.masterKey || req.body?.masterKey;
-  if (!key || String(key).trim() !== String(MASTER_ADMIN_KEY).trim()) {
+  if (!safeSecretEqual(key, MASTER_ADMIN_KEY)) {
+    recordAuthFailure(req);
     return res.status(401).json({ success: false, error: 'Clave maestra inválida' });
   }
+  clearAuthFailure(req);
   next();
 }
 
@@ -211,12 +280,20 @@ app.get('/api/storage-status', (req, res) => {
 });
 
 const handleVerifyPin = (req, res) => {
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({ success: false, valid: false, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' });
+  }
   const slug = resolveRequestSlug(req);
   if (!storeRepository.hasStore(slug)) {
     return res.status(404).json({ success: false, valid: false, error: 'Comercio no encontrado' });
   }
   const { pin } = req.body;
   const ok = storeRepository.verifyStorePin(slug, pin);
+  if (!ok) {
+    recordAuthFailure(req);
+  } else {
+    clearAuthFailure(req);
+  }
   res.json({ success: ok, valid: ok, storeSlug: slug });
 };
 
@@ -270,6 +347,9 @@ app.get('/api/tv/pair-status', (req, res) => {
 });
 
 app.post('/api/tv/pair-confirm', (req, res) => {
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({ success: false, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' });
+  }
   const { tvId, pin, storeSlug } = req.body || {};
   const cleanTvId = String(tvId || '').trim().toUpperCase();
   if (!cleanTvId || !tvPairingSessions.has(cleanTvId)) {
@@ -287,9 +367,11 @@ app.post('/api/tv/pair-confirm', (req, res) => {
   }
 
   if (!store) {
+    recordAuthFailure(req);
     return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los 4 dígitos.' });
   }
 
+  clearAuthFailure(req);
   tvPairingSessions.set(cleanTvId, {
     ...tvPairingSessions.get(cleanTvId),
     paired: true,
@@ -300,34 +382,42 @@ app.post('/api/tv/pair-confirm', (req, res) => {
   res.json({
     success: true,
     storeSlug: store.slug,
-    storeName: store.nombreComercio
+    storeName: store.nombreComercio,
+    language: store.language || 'es'
   });
 });
 
 app.post('/api/tv/login-pin', (req, res) => {
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({ success: false, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' });
+  }
   const { pin } = req.body || {};
   const store = storeRepository.findStoreByPin(pin);
   if (!store) {
+    recordAuthFailure(req);
     return res.status(400).json({ success: false, error: 'PIN no encontrado o incorrecto' });
   }
+  clearAuthFailure(req);
   res.json({
     success: true,
     storeSlug: store.slug,
     storeName: store.nombreComercio,
-    storeType: store.storeType || 'comercio'
+    storeType: store.storeType || 'comercio',
+    language: store.language || 'es'
   });
 });
 
 const handleChangePin = (req, res) => {
   const slug = req.storeSlug;
   const { newPin } = req.body;
-  if (!newPin || String(newPin).trim().length !== 4 || isNaN(Number(newPin))) {
+  const clean = String(newPin || '').trim();
+  if (!/^\d{4,6}$/.test(clean)) {
     return res.status(400).json({
       success: false,
-      error: 'El nuevo PIN debe ser exactamente de 4 dígitos numéricos'
+      error: 'El nuevo PIN debe tener entre 4 y 6 dígitos numéricos (recomendado: 6)'
     });
   }
-  storeRepository.changeStorePin(slug, String(newPin).trim());
+  storeRepository.changeStorePin(slug, clean);
   res.json({ success: true, message: 'PIN actualizado exitosamente' });
 };
 
@@ -417,7 +507,7 @@ app.post('/api/stores/:slug/sync', verifyStorePinMiddleware, handleSync);
 // ============================================================================
 app.post('/api/internal/draws', (req, res) => {
   const secret = req.headers['x-sync-secret'] || req.query?.secret;
-  if (!secret || String(secret).trim() !== String(INTERNAL_SYNC_SECRET).trim()) {
+  if (!safeSecretEqual(secret, INTERNAL_SYNC_SECRET)) {
     return res.status(401).json({ success: false, error: 'Sync secret inválido' });
   }
   const updatedDraws = storeRepository.updateGlobalDraws(req.body || {});
@@ -460,6 +550,7 @@ app.post('/api/superadmin/stores', verifyMasterAdminMiddleware, async (req, res)
       store: {
         slug: store.slug,
         storeType: store.storeType,
+        language: store.language || 'es',
         nombreComercio: store.nombreComercio,
         planStatus: store.planStatus,
         tvPath: `/s/${store.slug}/tv`,

@@ -210,8 +210,36 @@ class AppTheme {
     ),
   ];
 
+  static const List<PromoThemeMeta> chinesePromoThemes = [
+    PromoThemeMeta(
+      id: 'cny',
+      label: '春节大吉',
+      emoji: '🏮',
+      isSeasonal: true,
+      gradient: [Color(0xFF7F1D1D), Color(0xFFDC2626), Color(0xFF92400E)],
+      accent: Color(0xFFFACC15),
+    ),
+    PromoThemeMeta(
+      id: 'double11',
+      label: '双11狂欢',
+      emoji: '🛍️',
+      isSeasonal: true,
+      gradient: [Color(0xFF4C0519), Color(0xFFBE123C), Color(0xFFC2410C)],
+      accent: Color(0xFFFDE047),
+    ),
+    PromoThemeMeta(
+      id: 'midautumn',
+      label: '中秋佳节',
+      emoji: '🥮',
+      isSeasonal: true,
+      gradient: [Color(0xFF0B132B), Color(0xFF1E3A8A), Color(0xFF78350F)],
+      accent: Color(0xFFFACC15),
+    ),
+  ];
+
   static PromoThemeMeta promoThemeById(String id) {
-    return promoThemes.firstWhere(
+    final all = [...chinesePromoThemes, ...promoThemes];
+    return all.firstWhere(
       (t) => t.id == id,
       orElse: () => promoThemes[6],
     );

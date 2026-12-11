@@ -69,20 +69,155 @@ export function normalizeStoreType(raw, slug = DEFAULT_STORE_SLUG) {
   return slug === DEFAULT_STORE_SLUG ? 'kiosko' : 'comercio';
 }
 
+export function normalizeLanguage(raw) {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (clean.startsWith('zh')) return 'zh';
+  if (clean.startsWith('en')) return 'en';
+  return 'es';
+}
+
+export function createDefaultPaymentMethods(lang = 'es', enabled = true) {
+  const l = normalizeLanguage(lang);
+  if (l === 'zh') {
+    return {
+      enabled,
+      _language: 'zh',
+      titulo: '本店支持多种主流支付方式！',
+      subtitulo: '扫码支付或刷卡结账，快捷安全',
+      notaPie: '支持微信支付、支付宝、银联、银行卡及现金结账',
+      tema: 'esmeralda',
+      destacarMercadoPago: false,
+      metodos: {
+        wechatPay: true,
+        alipay: true,
+        unionPay: true,
+        visa: true,
+        mastercard: true,
+        debito: true,
+        credito: true,
+        efectivo: true,
+        mercadoPago: false,
+        oca: false,
+        brou: false,
+        anda: false,
+        cabal: false
+      }
+    };
+  }
+  if (l === 'en') {
+    return {
+      enabled,
+      _language: 'en',
+      titulo: 'WE ACCEPT ALL PAYMENT METHODS!',
+      subtitulo: 'Fast, secure, and convenient checkout at the counter',
+      notaPie: 'Contactless cards, mobile wallets & cash accepted',
+      tema: 'vip',
+      destacarMercadoPago: false,
+      metodos: {
+        applePay: true,
+        googlePay: true,
+        visa: true,
+        mastercard: true,
+        debito: true,
+        credito: true,
+        efectivo: true,
+        mercadoPago: false,
+        oca: false,
+        brou: false,
+        anda: false,
+        cabal: false
+      }
+    };
+  }
+  return {
+    enabled,
+    _language: 'es',
+    titulo: '¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!',
+    subtitulo: 'Pagá cómodo, rápido y sin vueltas en nuestro mostrador',
+    notaPie: 'Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo',
+    tema: 'mercado',
+    destacarMercadoPago: true,
+    metodos: {
+      mercadoPago: true,
+      debito: true,
+      credito: true,
+      visa: true,
+      mastercard: true,
+      oca: true,
+      brou: true,
+      anda: false,
+      cabal: false,
+      efectivo: true
+    }
+  };
+}
+
+function createWelcomePromo(nombreComercio, lang = 'es') {
+  const l = normalizeLanguage(lang);
+  if (l === 'zh') {
+    return {
+      id: `promo-welcome-${Date.now()}`,
+      active: true,
+      tag: '精选特惠',
+      titulo: `欢迎光临 ${nombreComercio}！`,
+      subtitulo: '欢迎咨询本周门店超值优惠活动',
+      precio: '¥ 68',
+      precioAnterior: '¥ 88',
+      nota: `品质服务 • ${nombreComercio}`,
+      tema: 'orange',
+      modelo: 'inclinado',
+      animacionNivel: 3
+    };
+  }
+  if (l === 'en') {
+    return {
+      id: `promo-welcome-${Date.now()}`,
+      active: true,
+      tag: 'FEATURED DEAL',
+      titulo: `Welcome to ${nombreComercio}!`,
+      subtitulo: 'Ask about our weekly in-store specials',
+      precio: '$ 9.90',
+      precioAnterior: '$ 12.90',
+      nota: `Quality & Service | ${nombreComercio}`,
+      tema: 'orange',
+      modelo: 'inclinado',
+      animacionNivel: 3
+    };
+  }
+  return {
+    id: `promo-welcome-${Date.now()}`,
+    active: true,
+    tag: 'OFERTA DESTACADA',
+    titulo: `¡Bienvenidos a ${nombreComercio}!`,
+    subtitulo: 'Consultá nuestras promociones de la semana',
+    precio: '$ 290',
+    precioAnterior: '',
+    nota: `Calidad y atención | ${nombreComercio}`,
+    tema: 'orange',
+    modelo: 'inclinado',
+    animacionNivel: 3
+  };
+}
+
 function createDefaultStoreConfig(
   slug = DEFAULT_STORE_SLUG,
   nombreComercio = DEFAULT_STORE_NAME,
   pin = '1234',
-  storeType = null
+  storeType = null,
+  language = 'es'
 ) {
   const isBelvedere = slug === DEFAULT_STORE_SLUG;
-  const resolvedType = normalizeStoreType(storeType, slug);
+  const resolvedLang = isBelvedere ? 'es' : normalizeLanguage(language);
+  // Idiomas internacionales (EN / ZH) operan siempre en modo Comercio (sin La Banca / Kiosko)
+  const resolvedType = resolvedLang !== 'es' ? 'comercio' : normalizeStoreType(storeType, slug);
   const isKiosko = resolvedType === 'kiosko';
+  const displayName = nombreComercio || (isBelvedere ? DEFAULT_STORE_NAME : slug);
 
   return {
     slug,
     storeType: resolvedType, // 'kiosko' (con juegos La Banca) | 'comercio' (solo publicidad)
-    nombreComercio: nombreComercio || (isBelvedere ? DEFAULT_STORE_NAME : slug),
+    language: resolvedLang, // 'es' | 'en' | 'zh'
+    nombreComercio: displayName,
     pinHash: isBelvedere ? DEFAULT_PIN_HASH : hashPin(pin),
     planStatus: 'active', // 'trial' | 'active' | 'past_due' | 'suspended'
     paidUntil: null,
@@ -97,42 +232,8 @@ function createDefaultStoreConfig(
       cincoDeOroSorteo: isKiosko,
       cincoDeOro: isKiosko
     },
-    promociones: isBelvedere
-      ? []
-      : [
-          {
-            id: `promo-welcome-${Date.now()}`,
-            active: true,
-            tag: 'OFERTA DESTACADA',
-            titulo: `¡Bienvenidos a ${nombreComercio}!`,
-            subtitulo: 'Consultá nuestras promociones de la semana',
-            precio: '$ 290',
-            precioAnterior: '',
-            nota: `Calidad y atención | ${nombreComercio}`,
-            tema: 'orange',
-            modelo: 'inclinado'
-          }
-        ],
-    mediosPago: {
-      enabled: !isBelvedere,
-      titulo: '¡ACEPTAMOS TODOS LOS MEDIOS DE PAGO!',
-      subtitulo: 'Pagá cómodo, rápido y sin vueltas en nuestro mostrador',
-      notaPie: 'Consultá promociones vigentes • Pagos con QR, Tarjetas sin contacto y Efectivo',
-      tema: 'mercado',
-      destacarMercadoPago: true,
-      metodos: {
-        mercadoPago: true,
-        debito: true,
-        credito: true,
-        visa: true,
-        mastercard: true,
-        oca: true,
-        brou: true,
-        anda: false,
-        cabal: false,
-        efectivo: true
-      }
-    },
+    promociones: isBelvedere ? [] : [createWelcomePromo(displayName, resolvedLang)],
+    mediosPago: createDefaultPaymentMethods(resolvedLang, !isBelvedere),
     lastCommand: null,
     configUpdatedAt: null,
     createdAt: new Date().toISOString(),
@@ -385,9 +486,11 @@ class StoreRepository {
           // Supabase es la fuente de verdad: reemplazar lista en memoria para no arrastrar datos viejos de disco
           this.stores.clear();
           for (const r of rows) {
+            const storeLang = normalizeLanguage(r.language || r.medios_pago?._language || 'es');
             const storeObj = {
               slug: r.slug,
-              storeType: normalizeStoreType(r.store_type, r.slug),
+              storeType: storeLang !== 'es' ? 'comercio' : normalizeStoreType(r.store_type, r.slug),
+              language: storeLang,
               nombreComercio: r.nombre_comercio,
               pinHash: r.pin_hash,
               planStatus: r.plan_status || 'active',
@@ -484,7 +587,10 @@ class StoreRepository {
           cinco_de_oro_tema: store.cincoDeOroTema || 'blue',
           active_screens: store.activeScreens || {},
           promociones: store.promociones || [],
-          medios_pago: store.mediosPago || {},
+          medios_pago: {
+            ...(store.mediosPago || {}),
+            _language: normalizeLanguage(store.language)
+          },
           updated_at: store.updatedAt || new Date().toISOString()
         })
       });
@@ -553,6 +659,7 @@ class StoreRepository {
     return Array.from(this.stores.values()).map(s => ({
       slug: s.slug,
       storeType: normalizeStoreType(s.storeType, s.slug),
+      language: normalizeLanguage(s.language || s.mediosPago?._language || 'es'),
       nombreComercio: s.nombreComercio,
       planStatus: s.planStatus || 'active',
       paidUntil: s.paidUntil || null,
@@ -565,7 +672,7 @@ class StoreRepository {
     }));
   }
 
-  createStore({ slug, nombreComercio, pin = '1234', storeType = 'comercio', planStatus = 'active', paidUntil = null }) {
+  createStore({ slug, nombreComercio, pin = '1234', storeType = 'comercio', language = 'es', planStatus = 'active', paidUntil = null }) {
     const cleanSlug = normalizeSlug(slug || nombreComercio);
     if (!cleanSlug || cleanSlug === 'superadmin' || cleanSlug === 'api' || cleanSlug === 'tv') {
       throw new Error('Identificador (slug) reservado o inválido');
@@ -573,12 +680,19 @@ class StoreRepository {
     if (this.stores.has(cleanSlug)) {
       throw new Error(`Ya existe un comercio con el identificador '${cleanSlug}'`);
     }
-    const cleanPin = String(pin || '1234').trim();
-    if (cleanPin.length !== 4 || isNaN(Number(cleanPin))) {
-      throw new Error('El PIN inicial debe tener 4 dígitos numéricos');
+    const cleanPin = String(pin || '123456').trim();
+    if (!/^\d{4,6}$/.test(cleanPin)) {
+      throw new Error('El PIN inicial debe tener entre 4 y 6 dígitos numéricos (recomendado: 6)');
     }
-    const resolvedType = normalizeStoreType(storeType, cleanSlug);
-    const store = createDefaultStoreConfig(cleanSlug, (nombreComercio || cleanSlug).trim(), cleanPin, resolvedType);
+    const resolvedLang = normalizeLanguage(language);
+    const resolvedType = resolvedLang !== 'es' ? 'comercio' : normalizeStoreType(storeType, cleanSlug);
+    const store = createDefaultStoreConfig(
+      cleanSlug,
+      (nombreComercio || cleanSlug).trim(),
+      cleanPin,
+      resolvedType,
+      resolvedLang
+    );
     store.planStatus = planStatus || 'active';
     store.paidUntil = paidUntil || null;
 
@@ -588,16 +702,39 @@ class StoreRepository {
     return store;
   }
 
-  updateStoreAdminMeta(slug, { nombreComercio, storeType, planStatus, paidUntil, resetPin }) {
+  updateStoreAdminMeta(slug, { nombreComercio, storeType, language, planStatus, paidUntil, resetPin }) {
     const store = this.getStore(slug);
     if (!store) throw new Error('Comercio no encontrado');
 
     if (typeof nombreComercio === 'string' && nombreComercio.trim()) {
       store.nombreComercio = nombreComercio.trim();
     }
+    if (language !== undefined) {
+      const nextLang = normalizeLanguage(language);
+      const prevLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
+      store.language = nextLang;
+      if (nextLang !== 'es') {
+        store.storeType = 'comercio';
+        store.activeScreens = {
+          quinielaVespertina: false,
+          tombolaVespertina: false,
+          quinielaNocturna: false,
+          tombolaNocturna: false,
+          cincoDeOroSorteo: false,
+          cincoDeOro: false
+        };
+      }
+      if (nextLang !== prevLang) {
+        const wasEnabled = Boolean(store.mediosPago?.enabled);
+        store.mediosPago = createDefaultPaymentMethods(nextLang, wasEnabled);
+      } else if (store.mediosPago) {
+        store.mediosPago._language = nextLang;
+      }
+    }
     if (storeType && (storeType === 'kiosko' || storeType === 'comercio')) {
-      store.storeType = storeType;
-      if (storeType === 'comercio') {
+      const curLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
+      store.storeType = curLang !== 'es' ? 'comercio' : storeType;
+      if (store.storeType === 'comercio') {
         store.activeScreens = {
           quinielaVespertina: false,
           tombolaVespertina: false,
@@ -614,8 +751,8 @@ class StoreRepository {
     if (paidUntil !== undefined) {
       store.paidUntil = paidUntil || null;
     }
-    if (resetPin && String(resetPin).trim().length === 4 && !isNaN(Number(resetPin))) {
-      store.pinHash = hashPin(resetPin);
+    if (resetPin && /^\d{4,6}$/.test(String(resetPin).trim())) {
+      store.pinHash = hashPin(String(resetPin).trim());
     }
     store.updatedAt = new Date().toISOString();
     this.stores.set(store.slug, store);
@@ -660,16 +797,15 @@ class StoreRepository {
   findStoreByPin(providedPin) {
     if (!providedPin) return null;
     const raw = String(providedPin).trim();
-    if (!raw) return null;
+    if (!/^\d{4,6}$/.test(raw)) return null;
+    const targetHash = hashPin(raw);
 
+    // Match ONLY against actual store pinHash (never MASTER_ADMIN_KEY) and skip suspended stores
     for (const store of this.stores.values()) {
-      if (this.verifyStorePin(store.slug, raw)) {
+      if (store.planStatus === 'suspended') continue;
+      if (store.pinHash === targetHash) {
         return store;
       }
-    }
-
-    if (raw === DEFAULT_PIN && this.hasStore(DEFAULT_STORE_SLUG)) {
-      return this.getStore(DEFAULT_STORE_SLUG);
     }
 
     return null;
@@ -719,7 +855,8 @@ class StoreRepository {
     const store = this.getStore(slug);
     if (!store) return null;
 
-    const resolvedType = normalizeStoreType(store.storeType, store.slug);
+    const resolvedLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
+    const resolvedType = resolvedLang !== 'es' ? 'comercio' : normalizeStoreType(store.storeType, store.slug);
     const isComercio = resolvedType === 'comercio';
     const draws = this.globalDraws || createEmptyDraws();
     const isSuspended = store.planStatus === 'suspended';
@@ -751,6 +888,7 @@ class StoreRepository {
     const view = {
       storeSlug: store.slug,
       storeType: resolvedType,
+      language: resolvedLang,
       nombreComercio: store.nombreComercio || DEFAULT_STORE_NAME,
       planStatus: store.planStatus || 'active',
       suspended: isSuspended,
@@ -819,9 +957,11 @@ class StoreRepository {
       store.promociones = payload.promociones;
     }
     if (payload.mediosPago && typeof payload.mediosPago === 'object') {
+      const curLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
       store.mediosPago = {
         ...(store.mediosPago || {}),
         ...payload.mediosPago,
+        _language: curLang,
         metodos: {
           ...(store.mediosPago?.metodos || {}),
           ...(payload.mediosPago.metodos || {})

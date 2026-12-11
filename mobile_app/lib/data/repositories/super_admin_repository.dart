@@ -21,6 +21,7 @@ class SuperAdminRepository {
     required String slug,
     required String pin,
     required String storeType,
+    String language = 'es',
   }) {
     return api.createStore(
       masterKey: masterKey,
@@ -28,6 +29,7 @@ class SuperAdminRepository {
       slug: slug,
       pin: pin,
       storeType: storeType,
+      language: language,
     );
   }
 

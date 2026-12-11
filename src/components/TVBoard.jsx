@@ -14,6 +14,7 @@ import {
 } from '../utils/storeContext';
 import { Maximize, Minimize, SkipForward, SkipBack, Pause, Play, ChevronRight, ChevronLeft, LogOut } from 'lucide-react';
 import { TVPairingScreen } from './TVPairingScreen';
+import { normalizeLanguage, t } from '../utils/i18n';
 
 const DEFAULT_FALLBACK_DATA = {
   nombreComercio: DEFAULT_STORE_NAME,
@@ -417,13 +418,14 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
       });
     }
 
+    const storeLang = normalizeLanguage(data?.language || data?.mediosPago?._language || 'es');
     if (Array.isArray(data.promociones)) {
       data.promociones.forEach((promo, idx) => {
         if (promo && promo.active !== false) {
           slides.push({
             id: promo.id || `promo-${idx}`,
-            title: `${storeName}: ${promo.titulo || 'Oferta'}`,
-            component: <PromoSlide promo={promo} storeName={storeName} storeType={storeType} />
+            title: `${storeName}: ${promo.titulo || t(storeLang, 'tab.promos')}`,
+            component: <PromoSlide promo={promo} storeName={storeName} storeType={storeType} language={storeLang} />
           });
         }
       });
@@ -432,8 +434,8 @@ function TVBoardView({ storeSlug = DEFAULT_STORE_SLUG, onUnpair }) {
     if (data.mediosPago?.enabled) {
       slides.push({
         id: 'mediosPago',
-        title: `${storeName}: Medios de Pago`,
-        component: <PaymentMethodsSlide mediosPago={data.mediosPago} storeName={storeName} />
+        title: `${storeName}: ${t(storeLang, 'tab.payments')}`,
+        component: <PaymentMethodsSlide mediosPago={data.mediosPago} storeName={storeName} language={storeLang} />
       });
     }
   }

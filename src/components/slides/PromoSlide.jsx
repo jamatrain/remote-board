@@ -1,11 +1,58 @@
 import React from 'react';
 import { ShoppingBag, Flame, Zap, Sparkles, Gift, Percent, Star, Award } from 'lucide-react';
+import { normalizeLanguage, getLocalizedThemeText } from '../../utils/i18n';
 
 /**
  * Catálogo exportado de temas/motivos (con escenografía de TV de alto impacto 100% offline)
  * y variantes de layout para reutilizar en AdminPanel y en la vista previa.
  */
 export const PROMO_THEMES = [
+  // Temáticas Chinas (visibles en modo idioma Chino 'zh')
+  {
+    id: 'cny',
+    category: 'chinese',
+    langOnly: 'zh',
+    label: '🏮 春节大吉',
+    fullName: '春节大吉 • 新春特惠',
+    previewBg: 'bg-gradient-to-br from-[#991b1b] via-[#dc2626] to-[#b45309]',
+    gradient: 'from-[#7f1d1d] via-[#dc2626] to-[#92400e]',
+    badgeBg: '#facc15',
+    badgeTextColor: '#7f1d1d',
+    badgeBorder: '#fef08a',
+    priceColor: '#b91c1c',
+    accentBorder: '#facc15',
+    defaultBanner: '🏮 新春大吉 • 喜迎春节特惠 🧧'
+  },
+  {
+    id: 'double11',
+    category: 'chinese',
+    langOnly: 'zh',
+    label: '🛍️ 双11狂欢',
+    fullName: '双11购物狂欢节',
+    previewBg: 'bg-gradient-to-br from-[#881337] via-[#e11d48] to-[#ea580c]',
+    gradient: 'from-[#4c0519] via-[#be123c] to-[#c2410c]',
+    badgeBg: '#ffea00',
+    badgeTextColor: '#4c0519',
+    badgeBorder: '#ffffff',
+    priceColor: '#be123c',
+    accentBorder: '#fde047',
+    defaultBanner: '🔥 双11购物狂欢节 • 全场抄底直降 ⚡'
+  },
+  {
+    id: 'midautumn',
+    category: 'chinese',
+    langOnly: 'zh',
+    label: '🥮 中秋佳节',
+    fullName: '中秋佳节 • 团圆礼盒',
+    previewBg: 'bg-gradient-to-br from-[#0f172a] via-[#1e3a8a] to-[#b45309]',
+    gradient: 'from-[#0b132b] via-[#1e3a8a] to-[#78350f]',
+    badgeBg: '#facc15',
+    badgeTextColor: '#0f172a',
+    badgeBorder: '#fef08a',
+    priceColor: '#92400e',
+    accentBorder: '#facc15',
+    defaultBanner: '🌕 花好月圆 • 中秋礼盒特惠 🥮'
+  },
   // Motivos Estacionales y de Campaña
   {
     id: 'navidad',
@@ -1250,24 +1297,41 @@ function SeasonalScenography({ tema }) {
   );
 }
 
-export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeType = 'kiosko' }) {
+export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeType = 'kiosko', language = 'es' }) {
+  const lang = normalizeLanguage(language);
   const brandUpper = (storeName || 'Kiosko Belvedere').toUpperCase();
   const isComercio = storeType === 'comercio';
 
+  const defaultTag = lang === 'zh' ? '精选特惠' : lang === 'en' ? 'HOT DEAL' : 'SUPER OFERTA';
+  const defaultTitle = lang === 'zh' ? '门店超值优惠活动！' : lang === 'en' ? 'Check Out Our Deals!' : '¡Aprovechá Nuestras Promos!';
+  const defaultSub = lang === 'zh' ? '全场精选好价，欢迎选购' : lang === 'en' ? 'Best in-store prices for you' : 'Los mejores precios para vos';
+  const defaultNota =
+    lang === 'zh'
+      ? `限量供应 • ${storeName || 'Remote Board'}`
+      : lang === 'en'
+      ? `While supplies last | ${storeName || 'Remote Board'}`
+      : `Hasta agotar stock | ${storeName || 'Kiosko Belvedere'}`;
+
   const {
-    tag = 'SUPER OFERTA',
-    titulo = '¡Aprovechá Nuestras Promos!',
-    subtitulo = 'Los mejores precios para vos',
+    tag = defaultTag,
+    titulo = defaultTitle,
+    subtitulo = defaultSub,
     precio = '',
     precioAnterior = '',
-    nota = `Hasta agotar stock | ${storeName || 'Kiosko Belvedere'}`,
+    nota = defaultNota,
     tema = 'orange',
     modelo = 'inclinado',
     animacionNivel = 3
   } = promo;
 
   const animLevel = Math.min(5, Math.max(1, Math.round(Number(animacionNivel) || 3)));
-  const themeMeta = PROMO_THEMES.find((t) => t.id === tema) || PROMO_THEMES[5];
+  const baseThemeMeta = PROMO_THEMES.find((t) => t.id === tema) || PROMO_THEMES[5];
+  const localizedTheme = getLocalizedThemeText(baseThemeMeta.id, lang);
+  const themeMeta = {
+    ...baseThemeMeta,
+    defaultBanner: localizedTheme.banner || baseThemeMeta.defaultBanner
+  };
+  const fallbackBanner = lang === 'zh' ? '精选推荐' : lang === 'en' ? 'FEATURED' : 'DESTACADO';
 
   const listItems = String(subtitulo || '')
     .split(/\||\n/)
@@ -1304,7 +1368,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
           <div className="flex flex-col">
             <span className="text-[11px] uppercase tracking-widest text-red-700 font-black flex items-center gap-1">
               <Zap className="w-3.5 h-3.5 fill-red-600 text-red-600" />
-              {themeMeta.defaultBanner || 'DESTACADO'}
+              {themeMeta.defaultBanner || fallbackBanner}
             </span>
             <span className="text-2xl sm:text-3xl md:text-4xl font-black tracking-wider text-black uppercase">
               {brandUpper}
@@ -1529,7 +1593,7 @@ export function PromoSlide({ promo = {}, storeName = 'Kiosko Belvedere', storeTy
           >
             <div className="flex items-center gap-2 text-yellow-300 text-sm font-black uppercase tracking-[0.25em]">
               <Star className="w-4 h-4 fill-yellow-300" />
-              <span>{themeMeta.defaultBanner || 'SELECCIÓN DESTACADA'}</span>
+              <span>{themeMeta.defaultBanner || fallbackBanner}</span>
               <Star className="w-4 h-4 fill-yellow-300" />
             </div>
 

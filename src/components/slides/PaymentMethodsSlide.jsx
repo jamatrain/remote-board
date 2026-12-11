@@ -1,6 +1,12 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { CreditCard, ShieldCheck, CheckCircle2, QrCode } from 'lucide-react';
 import { OfficialFooter } from '../common/OfficialFooter';
+import {
+  normalizeLanguage,
+  getPaymentMethodsCatalogForLang,
+  getDefaultMediosPagoForLang,
+  t
+} from '../../utils/i18n';
 
 export const DEFAULT_MEDIOS_PAGO = {
   enabled: false,
@@ -66,12 +72,83 @@ export const PAYMENT_METHODS_CATALOG = [
   { id: 'efectivo', label: 'Efectivo ($ UYU)', shortLabel: 'EFECTIVO', badge: 'Contado' }
 ];
 
-function BrandVectorLogo({ id, large = false }) {
+function BrandVectorLogo({ id, large = false, language = 'es' }) {
+  const lang = normalizeLanguage(language);
   const svgStyle = large
     ? { width: '188px', height: '58px', display: 'block' }
     : { width: '154px', height: '56px', display: 'block' };
 
   switch (id) {
+    case 'wechatPay':
+      return (
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#07C160" />
+          <ellipse cx="42" cy="36" rx="18" ry="14" fill="#FFFFFF" />
+          <circle cx="36" cy="34" r="2.2" fill="#07C160" />
+          <circle cx="48" cy="34" r="2.2" fill="#07C160" />
+          <ellipse cx="56" cy="44" rx="14" ry="11" fill="#E6FFF1" stroke="#07C160" strokeWidth="2" />
+          <circle cx="52" cy="43" r="1.8" fill="#07C160" />
+          <circle cx="60" cy="43" r="1.8" fill="#07C160" />
+          <text x="82" y="36" fill="#FFFFFF" fontSize="22" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">
+            微信支付
+          </text>
+          <text x="82" y="56" fill="#D1FAE5" fontSize="14" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
+            WeChat Pay
+          </text>
+        </svg>
+      );
+    case 'alipay':
+      return (
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#1677FF" />
+          <rect x="18" y="14" width="48" height="48" rx="12" fill="#FFFFFF" />
+          <text x="42" y="49" textAnchor="middle" fill="#1677FF" fontSize="30" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">
+            支
+          </text>
+          <text x="82" y="36" fill="#FFFFFF" fontSize="22" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">
+            支付宝
+          </text>
+          <text x="82" y="56" fill="#DBEAFE" fontSize="14" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
+            Alipay
+          </text>
+        </svg>
+      );
+    case 'unionPay':
+      return (
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#0F172A" />
+          <path d="M22,16 h24 l-8,44 h-24 z" fill="#E21836" />
+          <path d="M46,16 h24 l-8,44 h-24 z" fill="#00447C" />
+          <path d="M70,16 h24 l-8,44 h-24 z" fill="#007B84" />
+          <text x="108" y="37" fill="#FFFFFF" fontSize="21" fontWeight="900" fontFamily="PingFang SC, Microsoft YaHei, sans-serif">
+            中国银联
+          </text>
+          <text x="108" y="56" fill="#94A3B8" fontSize="14" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
+            UnionPay
+          </text>
+        </svg>
+      );
+    case 'applePay':
+      return (
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#111827" stroke="#E5E7EB" strokeWidth="2" />
+          <text x="130" y="48" textAnchor="middle" fill="#FFFFFF" fontSize="29" fontWeight="900" fontFamily="-apple-system, Montserrat, Arial, sans-serif">
+             Pay
+          </text>
+        </svg>
+      );
+    case 'googlePay':
+      return (
+        <svg viewBox="0 0 260 76" style={svgStyle}>
+          <rect x="1" y="2" width="258" height="72" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2.5" />
+          <text x="72" y="48" textAnchor="middle" fill="#4285F4" fontSize="31" fontWeight="900" fontFamily="Montserrat, Arial, sans-serif">
+            G
+          </text>
+          <text x="150" y="48" textAnchor="middle" fill="#374151" fontSize="28" fontWeight="800" fontFamily="Montserrat, Arial, sans-serif">
+            Pay
+          </text>
+        </svg>
+      );
     case 'mercadoPago':
       return (
         <svg viewBox="0 0 260 76" style={svgStyle}>
@@ -315,47 +392,56 @@ function BrandVectorLogo({ id, large = false }) {
             fill="#FFFFFF"
             fontSize="23"
             fontWeight="900"
-            fontFamily="Montserrat, Arial, sans-serif"
+            fontFamily="Montserrat, PingFang SC, Microsoft YaHei, Arial, sans-serif"
             letterSpacing="1"
           >
-            EFECTIVO
+            {lang === 'zh' ? '现金支付' : lang === 'en' ? 'CASH' : 'EFECTIVO'}
           </text>
         </svg>
       );
   }
 }
 
-export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio' }) {
+export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio', language = 'es' }) {
+  const lang = normalizeLanguage(language || mediosPago?._language || 'es');
+  const langDefaults = getDefaultMediosPagoForLang(lang);
+  const catalogForLang = getPaymentMethodsCatalogForLang(lang);
   const rawMethods = mediosPago?.metodos || {};
   const normalizedMethods = {
-    ...DEFAULT_MEDIOS_PAGO.metodos,
+    ...langDefaults.metodos,
     ...rawMethods,
     mercadoPago:
-      rawMethods.mercadoPago !== undefined
+      lang !== 'es'
+        ? false
+        : rawMethods.mercadoPago !== undefined
         ? Boolean(rawMethods.mercadoPago)
         : rawMethods.mercadopago !== undefined
         ? Boolean(rawMethods.mercadopago)
-        : DEFAULT_MEDIOS_PAGO.metodos.mercadoPago
+        : langDefaults.metodos.mercadoPago
   };
 
   const cfg = {
-    ...DEFAULT_MEDIOS_PAGO,
+    ...langDefaults,
     ...mediosPago,
-    notaPie: mediosPago?.notaPie ?? mediosPago?.nota ?? DEFAULT_MEDIOS_PAGO.notaPie,
+    titulo: mediosPago?.titulo || langDefaults.titulo,
+    subtitulo: mediosPago?.subtitulo ?? langDefaults.subtitulo,
+    notaPie: mediosPago?.notaPie ?? mediosPago?.nota ?? langDefaults.notaPie,
     destacarMercadoPago:
-      mediosPago?.destacarMercadoPago !== undefined
+      lang !== 'es'
+        ? false
+        : mediosPago?.destacarMercadoPago !== undefined
         ? Boolean(mediosPago.destacarMercadoPago)
         : mediosPago?.mostrarQrHero !== undefined
         ? Boolean(mediosPago.mostrarQrHero)
-        : DEFAULT_MEDIOS_PAGO.destacarMercadoPago,
+        : langDefaults.destacarMercadoPago,
     metodos: normalizedMethods
   };
 
   const themeObj = PAYMENT_THEMES.find((t) => t.id === cfg.tema) || PAYMENT_THEMES[0];
   const brandUpper = (storeName || 'Mi Comercio').toUpperCase();
 
-  const activeMethods = PAYMENT_METHODS_CATALOG.filter((m) => cfg.metodos[m.id]);
-  const showMpHero = Boolean(cfg.destacarMercadoPago && cfg.metodos.mercadoPago);
+  const activeMethods = catalogForLang.filter((m) => cfg.metodos[m.id]);
+  const showMpHero = Boolean(lang === 'es' && cfg.destacarMercadoPago && cfg.metodos.mercadoPago);
   const gridMethods = (showMpHero ? activeMethods.filter((m) => m.id !== 'mercadoPago') : activeMethods).slice(0, 8);
 
   // Distribución horizontal fija compatible con WebView antiguo de Android TV (sin CSS Grid moderno ni flex gap)
@@ -430,7 +516,7 @@ export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio'
                 lineHeight: 1.1
               }}
             >
-              PAGOS RÁPIDOS Y SEGUROS
+              {lang === 'zh' ? '快捷安全收银结账' : lang === 'en' ? 'FAST & SECURE PAYMENTS' : 'PAGOS RÁPIDOS Y SEGUROS'}
             </span>
             <span
               style={{
@@ -464,7 +550,7 @@ export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio'
           }}
         >
           <ShieldCheck style={{ width: '22px', height: '22px', marginRight: '8px', color: themeObj.accent }} />
-          <span>SIN RECARGO • AL INSTANTE</span>
+          <span>{t(lang, 'pay.slideBadge')}</span>
         </div>
       </div>
 
@@ -645,7 +731,7 @@ export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio'
                   boxSizing: 'border-box'
                 }}
               >
-                <BrandVectorLogo id={item.id} />
+                <BrandVectorLogo id={item.id} language={lang} />
                 <div
                   style={{
                     display: 'flex',
@@ -683,7 +769,7 @@ export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio'
         }}
       >
         <div style={{ color: '#FFFFFF' }}>
-          <OfficialFooter textColor="text-white" storeName={storeName} />
+          <OfficialFooter textColor="text-white" storeName={storeName} language={lang} />
         </div>
         {cfg.notaPie && (
           <div
@@ -708,7 +794,7 @@ export function PaymentMethodsSlide({ mediosPago = {}, storeName = 'Mi Comercio'
 /**
  * Vista previa 16:9 escalada exactamente desde 1280x720 para el panel móvil / escritorio.
  */
-export function PaymentLivePreview({ mediosPago, storeName = 'Mi Comercio' }) {
+export function PaymentLivePreview({ mediosPago, storeName = 'Mi Comercio', language = 'es' }) {
   const containerRef = useRef(null);
   const [scale, setScale] = useState(0.28);
 
@@ -740,7 +826,7 @@ export function PaymentLivePreview({ mediosPago, storeName = 'Mi Comercio' }) {
           pointerEvents: 'none'
         }}
       >
-        <PaymentMethodsSlide mediosPago={mediosPago} storeName={storeName} />
+        <PaymentMethodsSlide mediosPago={mediosPago} storeName={storeName} language={language} />
       </div>
     </div>
   );

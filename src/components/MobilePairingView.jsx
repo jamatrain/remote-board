@@ -22,7 +22,7 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
       setError('El código de TV es obligatorio');
       return;
     }
-    if (pin.trim().length !== 4) {
+    if (!/^\d{4,6}$/.test(pin.trim())) {
       setError('El PIN debe tener exactamente 4 dígitos');
       return;
     }
@@ -132,10 +132,10 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
                   type="password"
                   inputMode="numeric"
                   pattern="[0-9]*"
-                  maxLength={4}
+                  maxLength={6}
                   value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="••••"
+                  onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                  placeholder="••••••"
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center font-mono text-2xl font-black text-white tracking-[0.5em] focus:outline-none focus:border-yellow-400"
                   required
                 />
@@ -150,7 +150,7 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
 
               <button
                 type="submit"
-                disabled={loading || pin.length !== 4}
+                disabled={loading || pin.length < 4 || pin.length > 6}
                 className="w-full py-4 bg-gradient-to-r from-yellow-400 to-amber-500 disabled:from-slate-800 disabled:to-slate-800 text-slate-950 disabled:text-slate-600 font-black rounded-xl flex items-center justify-center gap-2 shadow-xl shadow-yellow-500/20 active:scale-95 transition-all text-sm uppercase tracking-wide mt-2"
               >
                 {loading ? 'Vinculando...' : 'Vincular Pantalla Ahora'}

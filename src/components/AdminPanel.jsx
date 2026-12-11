@@ -48,6 +48,14 @@ import {
   PaymentLivePreview
 } from './slides/PaymentMethodsSlide';
 import {
+  normalizeLanguage,
+  getPaymentMethodsCatalogForLang,
+  getDefaultMediosPagoForLang,
+  getLocalizedQuickTemplates,
+  getLocalizedThemeText,
+  t
+} from '../utils/i18n';
+import {
   DEFAULT_STORE_SLUG,
   DEFAULT_STORE_NAME,
   getStoreApiBase,
@@ -90,7 +98,17 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
       ? DEFAULT_STORE_NAME
       : storeSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
   const storeType = data?.storeType || (isBelvedere ? 'kiosko' : 'comercio');
-  const isComercio = storeType === 'comercio';
+  const storeLang = normalizeLanguage(data?.language || data?.mediosPago?._language || 'es');
+  const isComercio = storeType === 'comercio' || storeLang !== 'es';
+  const activeQuickTemplates = getLocalizedQuickTemplates(storeLang) || QUICK_TEMPLATES;
+  const activePaymentCatalog = getPaymentMethodsCatalogForLang(storeLang);
+  const activePaymentDefaults = getDefaultMediosPagoForLang(storeLang);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = storeLang === 'zh' ? 'zh-CN' : storeLang;
+    }
+  }, [storeLang]);
 
   const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);
@@ -114,7 +132,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
-      if (urlPin && urlPin.length === 4) {
+      if (urlPin && /^\d{4,6}$/.test(urlPin)) {
         localStorage.setItem(pinStorageKey, urlPin);
         return urlPin;
       }
@@ -235,7 +253,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
 
   const handleVerifyPin = async (e) => {
     if (e) e.preventDefault();
-    if (!pinInput || pinInput.length !== 4) {
+    if (!pinInput || !/^\d{4,6}$/.test(pinInput)) {
       setPinError('El PIN debe tener 4 dígitos numéricos');
       return;
     }
@@ -261,7 +279,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
 
   const handleChangePin = async (e) => {
     if (e) e.preventDefault();
-    if (!newPinInput || newPinInput.length !== 4 || isNaN(Number(newPinInput))) {
+    if (!newPinInput || !/^\d{4,6}$/.test(newPinInput)) {
       alert('El nuevo PIN debe ser de 4 dígitos numéricos');
       return;
     }
@@ -840,26 +858,26 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
           <h1 className="text-xl font-black text-white tracking-wider uppercase mb-1">
             {storeName}
           </h1>
-          <p className="text-xs text-gray-400 mb-6">Panel de Control Protegido</p>
+          <p className="text-xs text-gray-400 mb-6">{t(storeLang, 'auth.title')}</p>
 
           <form onSubmit={handleVerifyPin} className="w-full flex flex-col gap-4">
             <div>
               <label className="text-xs font-bold text-yellow-300 uppercase tracking-wider block mb-2">
-                Ingresá tu PIN de 4 dígitos
+                {t(storeLang, 'auth.subtitle')}
               </label>
               <input
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={4}
+                maxLength={6}
                 autoFocus
                 value={pinInput}
                 onChange={(e) => {
-                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                   setPinError('');
                 }}
-                placeholder="••••"
-                className="w-48 text-center text-4xl font-mono tracking-[0.4em] py-3 bg-gray-950 border-2 border-yellow-400 rounded-2xl text-white outline-none focus:ring-4 focus:ring-yellow-400/50 shadow-inner mx-auto block"
+                placeholder="••••••"
+                className="w-56 text-center text-3xl font-mono tracking-[0.3em] py-3 bg-gray-950 border-2 border-yellow-400 rounded-2xl text-white outline-none focus:ring-4 focus:ring-yellow-400/50 shadow-inner mx-auto block"
               />
               {pinError && (
                 <p className="text-xs font-bold text-red-400 mt-2">{pinError}</p>
@@ -871,7 +889,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               type="submit"
               className="w-full py-3.5 bg-yellow-400 hover:bg-yellow-300 active:bg-yellow-500 text-black font-black text-sm uppercase tracking-widest rounded-xl shadow-lg transition active:scale-95"
             >
-              Desbloquear Panel
+              {t(storeLang, 'auth.loginBtn')}
             </button>
           </form>
         </div>
@@ -886,7 +904,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         <div className="flex flex-col justify-center min-w-0 pr-2">
           <h1 className="text-base sm:text-lg font-black text-white tracking-wider flex items-center gap-1.5 truncate">
             <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-            PANEL DE CONTROL
+            {t(storeLang, 'auth.title').toUpperCase()}
           </h1>
           <div className="flex items-center gap-2 mt-0.5">
             <span className="text-[11px] sm:text-xs text-gray-400 font-medium truncate">{storeName}</span>
@@ -1268,9 +1286,9 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         <nav className="flex overflow-x-auto gap-2 py-1 no-scrollbar select-none">
           {(isComercio
             ? [
-                { id: 'kiosko', label: `📢 Publicidad • ${storeName}`, color: 'border-amber-500 text-amber-400' },
-                { id: 'pagos', label: '💳 Medios de Pago', color: 'border-sky-500 text-sky-400' },
-                { id: 'config', label: '⚙️ Ajustes TV', color: 'border-yellow-500 text-yellow-400' }
+                { id: 'kiosko', label: `📢 ${t(storeLang, 'tab.promos')} • ${storeName}`, color: 'border-amber-500 text-amber-400' },
+                { id: 'pagos', label: `💳 ${t(storeLang, 'tab.payments')}`, color: 'border-sky-500 text-sky-400' },
+                { id: 'config', label: `⚙️ ${t(storeLang, 'tab.settings')}`, color: 'border-yellow-500 text-yellow-400' }
               ]
             : [
                 { id: 'quinielaVesp', label: 'Quiniela Vesp.', color: 'border-emerald-500 text-emerald-400' },
@@ -1931,10 +1949,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
             <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 flex flex-col gap-2">
               <span className="text-[11px] font-black text-yellow-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
-                Crear rápido con motivo especial (1 clic):
+                {t(storeLang, 'promo.templatesTitle')}
               </span>
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-                {QUICK_TEMPLATES.map((tpl) => (
+                {activeQuickTemplates.map((tpl) => (
                   <button
                     key={tpl.id}
                     type="button"
@@ -2027,6 +2045,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                         promo={promo}
                         storeName={storeName}
                         storeType={storeType}
+                        language={storeLang}
                         className={promo.active === false ? 'opacity-50 grayscale' : ''}
                       />
                       <span className="opacity-0 group-hover:opacity-100 transition absolute bottom-2 right-2 bg-black/80 text-yellow-300 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-yellow-400/40">
@@ -2102,10 +2121,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
         {/* TAB MEDIOS DE PAGO PERSONALIZABLE (Mercado Pago, Débito, OCA, Visa, Mastercard, BROU, etc.) */}
         {activeTab === 'pagos' && (() => {
           const mediosCfg = {
-            ...DEFAULT_MEDIOS_PAGO,
+            ...activePaymentDefaults,
             ...(data.mediosPago || {}),
             metodos: {
-              ...DEFAULT_MEDIOS_PAGO.metodos,
+              ...activePaymentDefaults.metodos,
               ...(data.mediosPago?.metodos || {})
             }
           };
@@ -2132,10 +2151,10 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 <div>
                   <h2 className="text-base sm:text-lg font-black text-sky-400 uppercase tracking-wide flex items-center gap-2">
                     <CreditCard className="w-5 h-5 text-sky-400" />
-                    Pantalla de Medios de Pago
+                    {t(storeLang, 'pay.enableTitle')}
                   </h2>
                   <p className="text-xs text-gray-400">
-                    Mostrá en el TV las tarjetas, débito y Mercado Pago que acepta {storeName}
+                    {t(storeLang, 'pay.enableSub')}
                   </p>
                 </div>
 
@@ -2165,7 +2184,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     className="px-4 py-2.5 bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 active:scale-95 text-black font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition flex items-center gap-1.5"
                   >
                     <Tv className="w-4 h-4" />
-                    <span>Guardar y Ver Ahora en TV</span>
+                    <span>{t(storeLang, 'pay.saveShow')}</span>
                   </button>
                 </div>
               </div>
@@ -2179,12 +2198,13 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                     </span>
                     <span className="text-[10px] font-mono text-gray-400">Logos Vectoriales HD</span>
                   </div>
-                  <PaymentLivePreview mediosPago={mediosCfg} storeName={storeName} />
+                  <PaymentLivePreview mediosPago={mediosCfg} storeName={storeName} language={storeLang} />
                 </div>
 
                 {/* Controles de Personalización */}
                 <div className="lg:col-span-6 lg:order-1 flex flex-col gap-4">
-                  {/* Destacar Banner Mercado Pago */}
+                  {/* Destacar Banner Mercado Pago (solo Español / Uruguay) */}
+                  {storeLang === 'es' && (
                   <div
                     onClick={() => updateMedios({ destacarMercadoPago: !mediosCfg.destacarMercadoPago })}
                     className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex items-center justify-between gap-3 ${
@@ -2205,14 +2225,15 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                       <div className={`w-5 h-5 rounded-full bg-white transition transform ${mediosCfg.destacarMercadoPago ? 'translate-x-4' : 'translate-x-0'}`} />
                     </div>
                   </div>
+                  )}
 
                   {/* Selección de Logos / Empresas Aceptadas */}
                   <div className="flex flex-col gap-2">
                     <label className="text-xs font-black text-yellow-400 uppercase tracking-wider">
-                      Seleccioná los Medios y Tarjetas que Aceptás:
+                      {t(storeLang, 'pay.methodsTitle')}:
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      {PAYMENT_METHODS_CATALOG.map((item) => {
+                      {activePaymentCatalog.map((item) => {
                         const checked = Boolean(mediosCfg.metodos[item.id]);
                         return (
                           <button
@@ -2649,12 +2670,12 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 type="password"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={4}
+                maxLength={6}
                 autoFocus
                 value={newPinInput}
-                onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="••••"
-                className="w-40 text-center text-3xl font-mono tracking-[0.4em] py-2.5 bg-gray-950 border-2 border-yellow-400 rounded-2xl text-white outline-none focus:ring-4 focus:ring-yellow-400/50 shadow-inner mx-auto block"
+                onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="••••••"
+                className="w-52 text-center text-3xl font-mono tracking-[0.3em] py-2.5 bg-gray-950 border-2 border-yellow-400 rounded-2xl text-white outline-none focus:ring-4 focus:ring-yellow-400/50 shadow-inner mx-auto block"
               />
 
               {changePinSuccess && (
@@ -2728,15 +2749,16 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                   promo={promoDraft}
                   storeName={storeName}
                   storeType={storeType}
+                  language={storeLang}
                 />
 
                 {/* Plantillas rápidas de 1 clic */}
                 <div className="flex flex-col gap-1.5 pt-1">
                   <span className="text-[10px] font-bold text-gray-400 uppercase">
-                    Cargar plantilla de campaña:
+                    {t(storeLang, 'promo.templatesTitle')}:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
-                    {QUICK_TEMPLATES.map((tpl) => (
+                    {activeQuickTemplates.map((tpl) => (
                       <button
                         key={tpl.id}
                         type="button"
@@ -2763,14 +2785,19 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
 
               {/* COLUMNA CONTROLES DE DISEÑO Y TEXTO */}
               <div className="lg:col-span-6 lg:order-1 flex flex-col gap-3.5">
-                {/* 1. Motivos Estacionales (Navidad, Liquidación, Halloween, Black Promo, Especial) */}
+                {/* 1. Motivos Estacionales (y Temáticas Chinas exclusivas en idioma Chino) */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-black text-amber-400 uppercase tracking-wider">
-                    🎉 Motivos Especiales & Temporada
+                    🎉 {t(storeLang, 'promo.themeLabel')}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {PROMO_THEMES.filter((t) => t.category === 'seasonal').map((item) => {
+                    {PROMO_THEMES.filter((th) =>
+                      storeLang === 'zh'
+                        ? th.category === 'chinese' || th.category === 'seasonal'
+                        : th.category === 'seasonal'
+                    ).map((item) => {
                       const isSel = promoDraft.tema === item.id;
+                      const locTheme = getLocalizedThemeText(item.id, storeLang);
                       return (
                         <button
                           key={item.id}
@@ -2787,8 +2814,12 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                               <Check className="w-2.5 h-2.5 stroke-[3]" />
                             </div>
                           )}
-                          <span className="text-xs font-black text-white block drop-shadow">{item.label}</span>
-                          <span className="text-[10px] text-white/85 block truncate">{item.fullName}</span>
+                          <span className="text-xs font-black text-white block drop-shadow">
+                            {locTheme.label || item.label}
+                          </span>
+                          <span className="text-[10px] text-white/85 block truncate">
+                            {locTheme.banner || item.fullName}
+                          </span>
                         </button>
                       );
                     })}
@@ -2798,11 +2829,12 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                 {/* 2. Colores Clásicos */}
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-bold text-gray-300 uppercase tracking-wider">
-                    🎨 Colores Clásicos
+                    🎨 {storeLang === 'zh' ? '经典高对比度配色' : storeLang === 'en' ? 'Classic Colors' : 'Colores Clásicos'}
                   </label>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                    {PROMO_THEMES.filter((t) => t.category === 'classic').map((item) => {
+                    {PROMO_THEMES.filter((th) => th.category === 'classic').map((item) => {
                       const isSel = promoDraft.tema === item.id;
+                      const locTheme = getLocalizedThemeText(item.id, storeLang);
                       return (
                         <button
                           key={item.id}
@@ -2814,7 +2846,9 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
                               : 'border-white/20 opacity-75 hover:opacity-100'
                           }`}
                         >
-                          <span className="text-[11px] font-black text-white drop-shadow">{item.label}</span>
+                          <span className="text-[11px] font-black text-white drop-shadow">
+                            {locTheme.label || item.label}
+                          </span>
                         </button>
                       );
                     })}

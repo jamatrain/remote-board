@@ -77,8 +77,8 @@ class _RoleLoginViewState extends State<RoleLoginView>
       setState(() => _error = 'Ingresá el identificador de tu comercio (ej. panaderia-demo).');
       return;
     }
-    if (pin.length != 4) {
-      setState(() => _error = 'El PIN debe tener exactamente 4 dígitos.');
+    if (pin.length < 4 || pin.length > 6) {
+      setState(() => _error = 'El PIN debe tener entre 4 y 6 dígitos.');
       return;
     }
 
@@ -252,11 +252,11 @@ class _RoleLoginViewState extends State<RoleLoginView>
                                       controller: _pinCtrl,
                                       keyboardType: TextInputType.number,
                                       obscureText: true,
-                                      maxLength: 4,
+                                      maxLength: 6,
                                       onSubmitted: (_) => _submitStoreOwner(),
                                       decoration: const InputDecoration(
-                                        labelText: 'PIN de 4 dígitos',
-                                        hintText: '••••',
+                                        labelText: 'PIN (4 a 6 dígitos)',
+                                        hintText: '••••••',
                                         counterText: '',
                                         prefixIcon: Icon(Icons.lock_rounded),
                                       ),

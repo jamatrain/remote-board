@@ -10,6 +10,7 @@ export function PromoLivePreview({
   promo,
   storeName = 'Mi Comercio',
   storeType = 'comercio',
+  language = 'es',
   className = ''
 }) {
   const containerRef = useRef(null);
@@ -50,7 +51,7 @@ export function PromoLivePreview({
           pointerEvents: 'none'
         }}
       >
-        <PromoSlide promo={promo} storeName={storeName} storeType={storeType} />
+        <PromoSlide promo={promo} storeName={storeName} storeType={storeType} language={language} />
       </div>
     </div>
   );

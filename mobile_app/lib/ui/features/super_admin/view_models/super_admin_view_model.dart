@@ -52,6 +52,7 @@ class SuperAdminViewModel extends ChangeNotifier {
     required String slug,
     required String pin,
     required String storeType,
+    String language = 'es',
   }) async {
     _isBusy = true;
     notifyListeners();
@@ -61,6 +62,7 @@ class SuperAdminViewModel extends ChangeNotifier {
         slug: slug,
         pin: pin,
         storeType: storeType,
+        language: language,
       );
       await loadDashboard();
       return null;

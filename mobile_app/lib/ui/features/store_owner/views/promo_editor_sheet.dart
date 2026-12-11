@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../data/models/board_data.dart';
+import '../../../core/app_strings.dart';
 import '../../../core/app_theme.dart';
 
 class PromoEditorSheet extends StatefulWidget {
@@ -8,10 +9,12 @@ class PromoEditorSheet extends StatefulWidget {
     super.key,
     required this.storeName,
     this.initialPromo,
+    this.language = 'es',
   });
 
   final String storeName;
   final PromoItem? initialPromo;
+  final String language;
 
   @override
   State<PromoEditorSheet> createState() => _PromoEditorSheetState();
@@ -29,7 +32,7 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
   @override
   void initState() {
     super.initState();
-    _draft = widget.initialPromo ?? PromoItem.empty();
+    _draft = widget.initialPromo ?? PromoItem.empty(language: widget.language);
     _tagCtrl = TextEditingController(text: _draft.tag);
     _titleCtrl = TextEditingController(text: _draft.titulo);
     _subtitleCtrl = TextEditingController(text: _draft.subtitulo);
@@ -83,8 +86,8 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                     Expanded(
                       child: Text(
                         widget.initialPromo == null
-                            ? 'Nueva Publicidad TV'
-                            : 'Editar Publicidad TV',
+                            ? AppStrings.t(widget.language, 'promo.newTitle')
+                            : AppStrings.t(widget.language, 'promo.editTitle'),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
@@ -130,7 +133,7 @@ class _PromoEditorSheetState extends State<PromoEditorSheet> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final t in AppTheme.promoThemes)
+                        for (final t in AppStrings.promoThemesForLang(widget.language))
                           ChoiceChip(
                             label: Text('${t.emoji} ${t.label}'),
                             selected: _draft.tema == t.id,

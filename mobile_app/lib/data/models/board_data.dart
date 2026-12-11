@@ -25,7 +25,37 @@ class PromoItem {
   final bool active;
   final int animacionNivel;
 
-  factory PromoItem.empty() {
+  factory PromoItem.empty({String language = 'es'}) {
+    if (language == 'zh') {
+      return PromoItem(
+        id: 'promo-${DateTime.now().millisecondsSinceEpoch}',
+        tag: '新春特惠',
+        titulo: '',
+        subtitulo: '进店专享超值优惠活动',
+        precio: '¥ 68',
+        precioAnterior: '',
+        nota: '限量供应 • 售完即止',
+        tema: 'cny',
+        modelo: 'inclinado',
+        active: true,
+        animacionNivel: 3,
+      );
+    }
+    if (language == 'en') {
+      return PromoItem(
+        id: 'promo-${DateTime.now().millisecondsSinceEpoch}',
+        tag: 'HOT DEAL',
+        titulo: '',
+        subtitulo: 'Limited-time in-store special',
+        precio: r'$ 9.90',
+        precioAnterior: '',
+        nota: 'While supplies last',
+        tema: 'orange',
+        modelo: 'inclinado',
+        active: true,
+        animacionNivel: 3,
+      );
+    }
     return PromoItem(
       id: 'promo-${DateTime.now().millisecondsSinceEpoch}',
       tag: 'SUPER OFERTA',
@@ -292,6 +322,7 @@ class BoardData {
   const BoardData({
     required this.storeSlug,
     required this.storeType,
+    this.language = 'es',
     required this.nombreComercio,
     required this.planStatus,
     required this.isPaused,
@@ -318,6 +349,7 @@ class BoardData {
 
   final String storeSlug;
   final String storeType; // 'comercio' | 'kiosko'
+  final String language; // 'es' | 'en' | 'zh'
   final String nombreComercio;
   final String planStatus;
   final bool isPaused;
@@ -334,7 +366,7 @@ class BoardData {
   final Map<String, dynamic> rawJson;
 
   bool get isSuspended => planStatus == 'suspended';
-  bool get isKiosko => storeType == 'kiosko';
+  bool get isKiosko => storeType == 'kiosko' && language == 'es';
 
   factory BoardData.fromJson(Map<String, dynamic> json) {
     final rawPromos = (json['promociones'] as List<dynamic>?) ?? const [];
@@ -345,9 +377,23 @@ class BoardData {
       screens[entry.key] = entry.value == true;
     }
 
+    final rawLang = (json['language'] ??
+            (json['mediosPago'] as Map<String, dynamic>?)?['_language'] ??
+            'es')
+        .toString()
+        .toLowerCase();
+    final resolvedLang = rawLang.startsWith('zh')
+        ? 'zh'
+        : rawLang.startsWith('en')
+            ? 'en'
+            : 'es';
+
     return BoardData(
       storeSlug: (json['storeSlug'] ?? 'belvedere').toString(),
-      storeType: (json['storeType'] ?? 'comercio').toString(),
+      storeType: resolvedLang != 'es'
+          ? 'comercio'
+          : (json['storeType'] ?? 'comercio').toString(),
+      language: resolvedLang,
       nombreComercio: (json['nombreComercio'] ?? 'Mi Comercio').toString(),
       planStatus: (json['planStatus'] ?? 'active').toString(),
       isPaused: json['isPaused'] == true,
@@ -404,6 +450,7 @@ class BoardData {
     return BoardData(
       storeSlug: storeSlug,
       storeType: storeType,
+      language: language,
       nombreComercio: nombreComercio ?? this.nombreComercio,
       planStatus: planStatus ?? this.planStatus,
       isPaused: isPaused ?? this.isPaused,

@@ -73,6 +73,7 @@ class RemoteBoardApi {
     required String slug,
     required String pin,
     required String storeType,
+    String language = 'es',
     String planStatus = 'active',
   }) async {
     final res = await _client
@@ -87,7 +88,8 @@ class RemoteBoardApi {
             'nombreComercio': nombreComercio.trim(),
             'slug': slug.trim().toLowerCase(),
             'pin': pin.trim(),
-            'storeType': storeType,
+            'storeType': language != 'es' ? 'comercio' : storeType,
+            'language': language,
             'planStatus': planStatus,
           }),
         )

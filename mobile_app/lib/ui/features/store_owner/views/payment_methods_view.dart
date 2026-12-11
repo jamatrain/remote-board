@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../data/models/board_data.dart';
+import '../../../core/app_strings.dart';
 import '../../../core/app_theme.dart';
 
 class PaymentMethodsView extends StatefulWidget {
@@ -8,10 +9,12 @@ class PaymentMethodsView extends StatefulWidget {
     required this.initialConfig,
     required this.isSaving,
     required this.onSave,
+    this.language = 'es',
   });
 
   final PaymentMethodsConfig initialConfig;
   final bool isSaving;
+  final String language;
   final Future<void> Function(
     PaymentMethodsConfig config, {
     bool showNowOnTv,
@@ -65,41 +68,46 @@ class _PaymentMethodsViewState extends State<PaymentMethodsView> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = AppStrings.normalizeLang(widget.language);
+    final methodsCatalog = AppStrings.paymentMethodsForLang(lang);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
       children: [
         Card(
           child: SwitchListTile(
-            title: const Text(
-              'Activar Slide "Medios de Pago" en TV',
-              style: TextStyle(fontWeight: FontWeight.w800),
+            title: Text(
+              AppStrings.t(lang, 'pay.enableTitle'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
-            subtitle: const Text(
-              'Muestra logos de Mercado Pago, Débito, Crédito y tarjetas de Uruguay',
-              style: TextStyle(fontSize: 12),
+            subtitle: Text(
+              AppStrings.t(lang, 'pay.enableSub'),
+              style: const TextStyle(fontSize: 12),
             ),
             value: _config.enabled,
             onChanged: (v) =>
                 setState(() => _config = _config.copyWith(enabled: v)),
           ),
         ),
-        const SizedBox(height: 12),
-        Card(
-          child: SwitchListTile(
-            title: const Text(
-              'Banner destacado "Pagá con QR Mercado Pago"',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            value: _config.mostrarQrHero,
-            onChanged: (v) => setState(
-              () => _config = _config.copyWith(enabled: true, mostrarQrHero: v),
+        if (lang == 'es') ...[
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              title: Text(
+                AppStrings.t(lang, 'pay.qrBanner'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              value: _config.mostrarQrHero,
+              onChanged: (v) => setState(
+                () => _config = _config.copyWith(enabled: true, mostrarQrHero: v),
+              ),
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 14),
-        const Text(
-          'MEDIOS ACEPTADOS EN TU LOCAL',
-          style: TextStyle(
+        Text(
+          AppStrings.t(lang, 'pay.sectionTitle'),
+          style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
             color: Colors.white60,
@@ -109,7 +117,7 @@ class _PaymentMethodsViewState extends State<PaymentMethodsView> {
         Card(
           child: Column(
             children: [
-              for (final m in AppTheme.paymentMethodsCatalog)
+              for (final m in methodsCatalog)
                 CheckboxListTile(
                   value: _config.metodos[m.id] == true,
                   activeColor: m.color,
@@ -135,19 +143,19 @@ class _PaymentMethodsViewState extends State<PaymentMethodsView> {
               children: [
                 TextField(
                   controller: _titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Título'),
+                  decoration: InputDecoration(labelText: AppStrings.t(lang, 'pay.titleLabel')),
                   onChanged: (v) => _config = _config.copyWith(titulo: v),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _subCtrl,
-                  decoration: const InputDecoration(labelText: 'Subtítulo'),
+                  decoration: InputDecoration(labelText: AppStrings.t(lang, 'pay.subLabel')),
                   onChanged: (v) => _config = _config.copyWith(subtitulo: v),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Nota al pie'),
+                  decoration: InputDecoration(labelText: AppStrings.t(lang, 'pay.noteLabel')),
                   onChanged: (v) => _config = _config.copyWith(nota: v),
                 ),
                 const SizedBox(height: 14),
@@ -156,7 +164,7 @@ class _PaymentMethodsViewState extends State<PaymentMethodsView> {
                       ? null
                       : () => widget.onSave(_config, showNowOnTv: true),
                   icon: const Icon(Icons.tv_rounded),
-                  label: const Text('GUARDAR Y VER AHORA EN TV'),
+                  label: Text(AppStrings.t(lang, 'pay.saveBtn')),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(

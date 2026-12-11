@@ -16,6 +16,7 @@ import {
   Download
 } from 'lucide-react';
 import { normalizeStoreSlug, getStoreTvPath, getStoreAdminPath } from '../utils/storeContext';
+import { LANGUAGE_OPTIONS, normalizeLanguage } from '../utils/i18n';
 
 const MASTER_KEY_STORAGE = 'rb_superadmin_master_key';
 
@@ -40,8 +41,9 @@ export function SuperAdminPanel() {
 
   const [newNombre, setNewNombre] = useState('');
   const [newSlug, setNewSlug] = useState('');
-  const [newPin, setNewPin] = useState('1234');
+  const [newPin, setNewPin] = useState('123456');
   const [newStoreType, setNewStoreType] = useState('comercio');
+  const [newLanguage, setNewLanguage] = useState('es');
   const [newPlanStatus, setNewPlanStatus] = useState('active');
   const [creating, setCreating] = useState(false);
 
@@ -104,7 +106,8 @@ export function SuperAdminPanel() {
           nombreComercio: newNombre.trim(),
           slug: finalSlug,
           pin: newPin,
-          storeType: newStoreType,
+          storeType: newLanguage !== 'es' ? 'comercio' : newStoreType,
+          language: newLanguage,
           planStatus: newPlanStatus
         })
       });
@@ -115,8 +118,9 @@ export function SuperAdminPanel() {
       }
       setNewNombre('');
       setNewSlug('');
-      setNewPin('1234');
+      setNewPin('123456');
       setNewStoreType('comercio');
+      setNewLanguage('es');
       await fetchStores(masterKey);
     } catch (err) {
       alert('Error de red: ' + err.message);
@@ -142,11 +146,11 @@ export function SuperAdminPanel() {
   };
 
   const handleResetPin = async (slug, nombre) => {
-    const entered = prompt(`Ingresá el nuevo PIN de 4 dígitos para "${nombre}":`, '1234');
+    const entered = prompt(`Ingresá el nuevo PIN de 6 dígitos (o 4–6 dígitos) para "${nombre}":`, '');
     if (!entered) return;
     const clean = entered.trim();
-    if (clean.length !== 4 || isNaN(Number(clean))) {
-      alert('El PIN debe tener exactamente 4 números.');
+    if (!/^\d{4,6}$/.test(clean)) {
+      alert('El PIN debe tener entre 4 y 6 números (recomendado: 6).');
       return;
     }
     await handlePatchStore(slug, { resetPin: clean });
@@ -394,30 +398,52 @@ export function SuperAdminPanel() {
 
             <div>
               <label className="text-[11px] font-bold text-gray-400 uppercase block mb-1">
-                PIN Inicial (4 dígitos)
+                PIN Inicial (6 dígitos)
               </label>
               <input
                 type="text"
                 inputMode="numeric"
-                maxLength={4}
+                maxLength={6}
                 value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Ej: 739148"
                 className="w-full bg-gray-950 border border-gray-700 rounded-xl px-3 py-2.5 text-sm font-mono font-black text-center text-white focus:border-emerald-400 outline-none"
               />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400 font-bold">Plan inicial:</span>
-              <select
-                value={newPlanStatus}
-                onChange={(e) => setNewPlanStatus(e.target.value)}
-                className="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
-              >
-                <option value="active">Activo (Pago al día)</option>
-                <option value="trial">Prueba 15 días</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-400 font-bold">🌐 Idioma:</span>
+                <select
+                  value={newLanguage}
+                  onChange={(e) => {
+                    const lang = normalizeLanguage(e.target.value);
+                    setNewLanguage(lang);
+                    if (lang !== 'es') setNewStoreType('comercio');
+                  }}
+                  className="bg-gray-950 border border-yellow-500/50 rounded-lg px-2.5 py-1.5 text-xs font-bold text-yellow-300"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-400 font-bold">Plan inicial:</span>
+                <select
+                  value={newPlanStatus}
+                  onChange={(e) => setNewPlanStatus(e.target.value)}
+                  className="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                >
+                  <option value="active">Activo (Pago al día)</option>
+                  <option value="trial">Prueba 15 días</option>
+                </select>
+              </div>
             </div>
 
             <button
@@ -475,9 +501,23 @@ export function SuperAdminPanel() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <select
+                    value={normalizeLanguage(store.language)}
+                    onChange={(e) => handlePatchStore(store.slug, { language: e.target.value })}
+                    className="bg-gray-950 border border-yellow-500/40 rounded-lg px-2 py-1.5 text-xs font-bold text-yellow-300"
+                    title="Idioma de la Web App, App Android y anuncios"
+                  >
+                    {LANGUAGE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
                     value={store.storeType || 'comercio'}
+                    disabled={normalizeLanguage(store.language) !== 'es'}
                     onChange={(e) => handlePatchStore(store.slug, { storeType: e.target.value })}
-                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-200"
+                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-200 disabled:opacity-50"
                     title="Modo de operación del local"
                   >
                     <option value="comercio">🛍️ Comercio</option>

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../data/models/board_data.dart';
+import '../../../core/app_strings.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/store_owner_view_model.dart';
 import 'payment_methods_view.dart';
@@ -53,6 +54,7 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
       builder: (_) => PromoEditorSheet(
         storeName: board.nombreComercio,
         initialPromo: promo,
+        language: board.language,
       ),
     );
 
@@ -62,7 +64,7 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
       if (err != null) {
         _showSnack(err, isError: true);
       } else {
-        _showSnack('Publicidad guardada y enviada a la TV');
+        _showSnack(AppStrings.t(board.language, 'promo.saved'));
       }
     }
   }
@@ -131,10 +133,10 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
         content: TextField(
           controller: pinCtrl,
           keyboardType: TextInputType.number,
-          maxLength: 4,
+          maxLength: 6,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Nuevo PIN (4 dígitos)',
+            labelText: 'Nuevo PIN (6 dígitos recomendados)',
           ),
         ),
         actions: [
@@ -150,7 +152,9 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
       ),
     );
 
-    if (ok == true && pinCtrl.text.trim().length == 4) {
+    if (ok == true &&
+        pinCtrl.text.trim().length >= 4 &&
+        pinCtrl.text.trim().length <= 6) {
       final newPin = pinCtrl.text.trim();
       final err = await widget.viewModel.changePin(newPin);
       if (err != null) {
@@ -337,6 +341,7 @@ class _StoreOwnerShellViewState extends State<StoreOwnerShellView> {
               PaymentMethodsView(
                 initialConfig: board.mediosPago,
                 isSaving: vm.isSaving,
+                language: board.language,
                 onSave: (cfg, {bool showNowOnTv = false}) async {
                   final err = await vm.savePaymentMethods(
                     cfg,
@@ -803,7 +808,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.key_rounded, color: AppTheme.gold),
-            title: const Text('Cambiar PIN de 4 dígitos'),
+            title: const Text('Cambiar PIN de seguridad (4–6 dígitos)'),
             subtitle: const Text('Protegé el acceso al panel del local'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: widget.onChangePin,

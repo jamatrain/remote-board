@@ -102,10 +102,10 @@ export function TVPairingScreen({ onPaired }) {
     } else if (value === 'submit') {
       handleSubmitPin();
     } else if (typeof value === 'string' && /^[0-9]$/.test(value)) {
-      if (pin.length < 4) {
+      if (pin.length < 6) {
         const next = pin + value;
         setPin(next);
-        if (next.length === 4) {
+        if (next.length === 6) {
           submitDirectPin(next);
         }
       }
@@ -113,7 +113,7 @@ export function TVPairingScreen({ onPaired }) {
   };
 
   const submitDirectPin = async (pinToSubmit) => {
-    if (pinToSubmit.length !== 4) return;
+    if (pinToSubmit.length < 4 || pinToSubmit.length > 6) return;
     setLoading(true);
     setError('');
     try {
@@ -138,8 +138,8 @@ export function TVPairingScreen({ onPaired }) {
   };
 
   const handleSubmitPin = () => {
-    if (pin.length < 4) {
-      setError('Ingresá los 4 dígitos del PIN de tu comercio');
+    if (pin.length < 4 || pin.length > 6) {
+      setError('Ingresá tu PIN de 4 a 6 dígitos');
       return;
     }
     submitDirectPin(pin);
