@@ -727,6 +727,14 @@ class StoreRepository {
       if (nextLang !== prevLang) {
         const wasEnabled = Boolean(store.mediosPago?.enabled);
         store.mediosPago = createDefaultPaymentMethods(nextLang, wasEnabled);
+        // Si solo tenía la placa de bienvenida por defecto en otro idioma, actualizarla al idioma nuevo
+        if (
+          Array.isArray(store.promociones) &&
+          store.promociones.length === 1 &&
+          String(store.promociones[0]?.id || '').startsWith('promo-welcome-')
+        ) {
+          store.promociones = [createWelcomePromo(store.nombreComercio, nextLang)];
+        }
       } else if (store.mediosPago) {
         store.mediosPago._language = nextLang;
       }
