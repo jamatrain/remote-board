@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../data/models/board_data.dart';
 import '../../../core/app_strings.dart';
-import '../../../core/app_theme.dart';
 
 class PaymentMethodsView extends StatefulWidget {
   const PaymentMethodsView({
