@@ -566,8 +566,28 @@ class StoreRepository {
 
   async _upsertStoreSupabase(store) {
     if (!this.isSupabaseEnabled || !store) return false;
-    try {
-      const res = await fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
+    const storeLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
+    const baseRow = {
+      slug: store.slug,
+      store_type: normalizeStoreType(store.storeType, store.slug),
+      nombre_comercio: store.nombreComercio,
+      pin_hash: store.pinHash,
+      plan_status: store.planStatus || 'active',
+      paid_until: store.paidUntil || null,
+      is_paused: Boolean(store.isPaused),
+      rotation_seconds: Number(store.rotationSeconds) || 60,
+      cinco_de_oro_tema: store.cincoDeOroTema || 'blue',
+      active_screens: store.activeScreens || {},
+      promociones: store.promociones || [],
+      medios_pago: {
+        ...(store.mediosPago || {}),
+        _language: storeLang
+      },
+      updated_at: store.updatedAt || new Date().toISOString()
+    };
+
+    const postRow = async (row) =>
+      fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
         method: 'POST',
         headers: {
           apikey: this.supabaseKey,
@@ -575,25 +595,22 @@ class StoreRepository {
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
         },
-        body: JSON.stringify({
-          slug: store.slug,
-          store_type: normalizeStoreType(store.storeType, store.slug),
-          nombre_comercio: store.nombreComercio,
-          pin_hash: store.pinHash,
-          plan_status: store.planStatus || 'active',
-          paid_until: store.paidUntil || null,
-          is_paused: Boolean(store.isPaused),
-          rotation_seconds: Number(store.rotationSeconds) || 60,
-          cinco_de_oro_tema: store.cincoDeOroTema || 'blue',
-          active_screens: store.activeScreens || {},
-          promociones: store.promociones || [],
-          medios_pago: {
-            ...(store.mediosPago || {}),
-            _language: normalizeLanguage(store.language)
-          },
-          updated_at: store.updatedAt || new Date().toISOString()
-        })
+        body: JSON.stringify(row)
       });
+
+    try {
+      let res = await postRow({ ...baseRow, language: storeLang });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        // Si la columna 'language' aún no fue creada en Supabase, reintentar guardando en medios_pago._language
+        if (res.status === 400 && errText.includes('language')) {
+          res = await postRow(baseRow);
+        } else {
+          this.supabaseLastError = `rb_stores UPSERT '${store.slug}' HTTP ${res.status}: ${errText}`;
+          console.error(`❌ [Supabase] Error guardando comercio '${store.slug}' (HTTP ${res.status}): ${errText}`);
+          return false;
+        }
+      }
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
         this.supabaseLastError = `rb_stores UPSERT '${store.slug}' HTTP ${res.status}: ${errText}`;

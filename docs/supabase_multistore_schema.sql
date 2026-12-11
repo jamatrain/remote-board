@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS public.rb_stores (
     slug VARCHAR(64) UNIQUE NOT NULL,
     store_type VARCHAR(24) NOT NULL DEFAULT 'comercio'
         CHECK (store_type IN ('kiosko', 'comercio')),
+    language VARCHAR(8) NOT NULL DEFAULT 'es'
+        CHECK (language IN ('es', 'en', 'zh')),
     nombre_comercio VARCHAR(120) NOT NULL,
     pin_hash VARCHAR(64) NOT NULL,
     plan_status VARCHAR(24) NOT NULL DEFAULT 'active'
@@ -45,3 +47,6 @@ CREATE TABLE IF NOT EXISTS public.rb_stores (
 
 CREATE INDEX IF NOT EXISTS idx_rb_stores_slug ON public.rb_stores(slug);
 CREATE INDEX IF NOT EXISTS idx_rb_stores_plan_status ON public.rb_stores(plan_status);
+
+-- Migración rápida para bases existentes (ejecutar en Supabase SQL Editor si la tabla ya existía):
+ALTER TABLE public.rb_stores ADD COLUMN IF NOT EXISTS language VARCHAR(8) NOT NULL DEFAULT 'es';

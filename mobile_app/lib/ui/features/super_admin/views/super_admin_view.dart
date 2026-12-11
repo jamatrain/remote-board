@@ -275,6 +275,103 @@ class _SuperAdminViewState extends State<SuperAdminView> {
       builder: (context, _) {
         final vm = widget.viewModel;
         final dash = vm.dashboard;
+        final activeComercios =
+            vm.stores.where((s) => !s.isSuspended && !s.isKiosko).toList();
+        final activeKioskos =
+            vm.stores.where((s) => !s.isSuspended && s.isKiosko).toList();
+        final suspendedStores = vm.stores.where((s) => s.isSuspended).toList();
+
+        Widget buildStoreCard(StoreSummary store) {
+          return _StoreCard(
+            store: store,
+            baseUrl: vm.baseUrl,
+            isBusy: vm.isBusy,
+            onCopyTv: () => _copyLink(
+              'Link TV',
+              store.slug == 'belvedere'
+                  ? '${vm.baseUrl}/tv'
+                  : '${vm.baseUrl}/s/${store.slug}/tv',
+            ),
+            onCopyAdmin: () => _copyLink(
+              'Link Panel Web',
+              store.slug == 'belvedere'
+                  ? vm.baseUrl
+                  : '${vm.baseUrl}/s/${store.slug}',
+            ),
+            onToggleSuspend: () async {
+              final err = await vm.toggleSuspend(store);
+              if (err != null) {
+                _showSnack(err, isError: true);
+              } else {
+                _showSnack(
+                  store.isSuspended
+                      ? 'Cuenta reactivada'
+                      : 'Cuenta suspendida y pantalla TV bloqueada',
+                );
+              }
+            },
+            onResetPin: () => _openResetPinDialog(store),
+            onDelete: store.slug == 'belvedere'
+                ? null
+                : () => _confirmDelete(store),
+          );
+        }
+
+        List<Widget> buildSection({
+          required String title,
+          required Color accentColor,
+          required List<StoreSummary> items,
+          required String emptyText,
+        }) {
+          return [
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    '${items.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  emptyText,
+                  style: const TextStyle(fontSize: 12, color: Colors.white38),
+                ),
+              )
+            else
+              for (final store in items) buildStoreCard(store),
+          ];
+        }
 
         return Scaffold(
           appBar: AppBar(
@@ -345,72 +442,45 @@ class _SuperAdminViewState extends State<SuperAdminView> {
                         childAspectRatio: 2.1,
                         children: [
                           _KpiCard(
-                            label: 'TOTAL LOCALES',
-                            value: '${vm.stores.length}',
-                            color: Colors.white,
-                          ),
-                          _KpiCard(
-                            label: 'COMERCIOS',
-                            value: '${vm.comerciosCount}',
+                            label: '🛍️ COMERCIOS ACTIVOS',
+                            value: '${activeComercios.length}',
                             color: AppTheme.cyan,
                           ),
                           _KpiCard(
-                            label: 'ACTIVOS PAGOS',
-                            value: '${vm.activePaidCount}',
+                            label: '🎰 KIOSKOS ACTIVOS',
+                            value: '${activeKioskos.length}',
                             color: AppTheme.emerald,
                           ),
                           _KpiCard(
-                            label: 'TVS EN VIVO',
+                            label: '🔴 SUSPENDIDOS',
+                            value: '${suspendedStores.length}',
+                            color: AppTheme.danger,
+                          ),
+                          _KpiCard(
+                            label: '📺 TVS EN VIVO',
                             value: '${vm.connectedTvsCount}',
                             color: AppTheme.gold,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'COMERCIOS REGISTRADOS',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                          color: Colors.white60,
-                        ),
+                      ...buildSection(
+                        title: '🛍️ COMERCIOS ACTIVOS',
+                        accentColor: AppTheme.cyan,
+                        items: activeComercios,
+                        emptyText: 'No hay comercios activos registrados.',
                       ),
-                      const SizedBox(height: 10),
-                      for (final store in vm.stores)
-                        _StoreCard(
-                          store: store,
-                          baseUrl: vm.baseUrl,
-                          isBusy: vm.isBusy,
-                          onCopyTv: () => _copyLink(
-                            'Link TV',
-                            store.slug == 'belvedere'
-                                ? '${vm.baseUrl}/tv'
-                                : '${vm.baseUrl}/s/${store.slug}/tv',
-                          ),
-                          onCopyAdmin: () => _copyLink(
-                            'Link Panel Web',
-                            store.slug == 'belvedere'
-                                ? vm.baseUrl
-                                : '${vm.baseUrl}/s/${store.slug}',
-                          ),
-                          onToggleSuspend: () async {
-                            final err = await vm.toggleSuspend(store);
-                            if (err != null) {
-                              _showSnack(err, isError: true);
-                            } else {
-                              _showSnack(
-                                store.isSuspended
-                                    ? 'Cuenta reactivada'
-                                    : 'Cuenta suspendida y pantalla TV bloqueada',
-                              );
-                            }
-                          },
-                          onResetPin: () => _openResetPinDialog(store),
-                          onDelete: store.slug == 'belvedere'
-                              ? null
-                              : () => _confirmDelete(store),
-                        ),
+                      ...buildSection(
+                        title: '🎰 KIOSKOS ACTIVOS',
+                        accentColor: AppTheme.emerald,
+                        items: activeKioskos,
+                        emptyText: 'No hay kioskos activos registrados.',
+                      ),
+                      ...buildSection(
+                        title: '🔴 CUENTAS SUSPENDIDAS',
+                        accentColor: AppTheme.danger,
+                        items: suspendedStores,
+                        emptyText: 'No hay cuentas suspendidas.',
+                      ),
                     ],
                   ),
           ),
@@ -527,6 +597,18 @@ class _StoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = store.isSuspended ? AppTheme.danger : AppTheme.emerald;
     final statusLabel = store.isSuspended ? 'SUSPENDIDA' : 'ACTIVA';
+    final String langLabel;
+    final Color langColor;
+    if (store.language == 'zh') {
+      langLabel = '🇨🇳 中文 (CNY ¥)';
+      langColor = AppTheme.gold;
+    } else if (store.language == 'en') {
+      langLabel = '🇺🇸 English (USD \$)';
+      langColor = const Color(0xFF818CF8);
+    } else {
+      langLabel = '🇪🇸 Español (UYU \$)';
+      langColor = AppTheme.cyan;
+    }
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -536,6 +618,7 @@ class _StoreCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: Column(
@@ -556,9 +639,32 @@ class _StoreCard extends StatelessWidget {
                           color: Colors.white60,
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: langColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: langColor.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          langLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: langColor,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

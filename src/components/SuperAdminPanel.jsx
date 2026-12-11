@@ -45,6 +45,7 @@ export function SuperAdminPanel() {
   const [newStoreType, setNewStoreType] = useState('comercio');
   const [newLanguage, setNewLanguage] = useState('es');
   const [newPlanStatus, setNewPlanStatus] = useState('active');
+  const [panelFilter, setPanelFilter] = useState('all'); // 'all' | 'comercios' | 'kioskos' | 'suspended'
   const [creating, setCreating] = useState(false);
 
   const fetchStores = async (keyToUse = masterKey) => {
@@ -211,9 +212,177 @@ export function SuperAdminPanel() {
     );
   }
 
-  const activePaidCount = stores.filter((s) => s.slug !== 'belvedere' && s.planStatus === 'active').length;
-  const comerciosOnlyCount = stores.filter((s) => s.storeType === 'comercio').length;
+  const activeComercios = stores.filter((s) => s.planStatus !== 'suspended' && s.storeType === 'comercio');
+  const activeKioskos = stores.filter((s) => s.planStatus !== 'suspended' && s.storeType === 'kiosko');
+  const suspendedStores = stores.filter((s) => s.planStatus === 'suspended');
   const totalConnectedTvs = stores.reduce((acc, s) => acc + (s.connectedTvs || 0), 0);
+
+  const getLangBadgeMeta = (rawLang) => {
+    const l = normalizeLanguage(rawLang);
+    if (l === 'zh') {
+      return {
+        label: '🇨🇳 中文 (CNY ¥)',
+        cls: 'bg-red-500/20 text-red-200 border-red-400/50'
+      };
+    }
+    if (l === 'en') {
+      return {
+        label: '🇺🇸 English (USD $)',
+        cls: 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
+      };
+    }
+    return {
+      label: '🇪🇸 Español (UYU $)',
+      cls: 'bg-blue-500/20 text-blue-200 border-blue-400/50'
+    };
+  };
+
+  const renderStoreCard = (store) => {
+    const tvFullUrl = window.location.origin + getStoreTvPath(store.slug);
+    const adminFullUrl = window.location.origin + getStoreAdminPath(store.slug);
+    const isComercio = store.storeType === 'comercio';
+    const isSuspended = store.planStatus === 'suspended';
+    const langMeta = getLangBadgeMeta(store.language);
+
+    return (
+      <div
+        key={store.slug}
+        className={`rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow border ${
+          isSuspended
+            ? 'bg-red-950/20 border-red-800/50'
+            : 'bg-gray-900 border-gray-800'
+        }`}
+      >
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Store className={`w-4 h-4 flex-shrink-0 ${isSuspended ? 'text-red-400' : 'text-yellow-400'}`} />
+            <span className="font-black text-base text-white">{store.nombreComercio}</span>
+            <span className="text-xs font-mono text-gray-400 bg-gray-950 px-2 py-0.5 rounded border border-gray-800">
+              /s/{store.slug}
+            </span>
+            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${langMeta.cls}`}>
+              {langMeta.label}
+            </span>
+            <span
+              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase border ${
+                isComercio
+                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                  : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+              }`}
+            >
+              {isComercio ? '🛍️ Comercio' : '🎰 Kiosko'}
+            </span>
+            {isSuspended && (
+              <span className="text-[10px] font-black px-2 py-0.5 rounded-full uppercase bg-red-500/25 text-red-200 border border-red-500/50">
+                🔴 Suspendido
+              </span>
+            )}
+            <span
+              className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                store.connectedTvs > 0
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-gray-800 text-gray-400'
+              }`}
+            >
+              📺 {store.connectedTvs || 0} TV
+            </span>
+          </div>
+          <p className="text-xs text-gray-400">
+            Anuncios activos: <strong className="text-gray-200">{store.promosActivas}</strong> • Rotación:{' '}
+            <strong className="text-gray-200">{store.rotationSeconds}s</strong> • Estado:{' '}
+            <strong className={isSuspended ? 'text-red-300' : 'text-emerald-300'}>{store.planStatus || 'active'}</strong>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={normalizeLanguage(store.language)}
+            onChange={(e) => handlePatchStore(store.slug, { language: e.target.value })}
+            className="bg-gray-950 border border-yellow-500/40 rounded-lg px-2 py-1.5 text-xs font-bold text-yellow-300"
+            title="Idioma de la Web App, App Android y anuncios"
+          >
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={store.storeType || 'comercio'}
+            disabled={normalizeLanguage(store.language) !== 'es'}
+            onChange={(e) => handlePatchStore(store.slug, { storeType: e.target.value })}
+            className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-200 disabled:opacity-50"
+            title="Modo de operación del local"
+          >
+            <option value="comercio">🛍️ Comercio</option>
+            <option value="kiosko">🎰 Kiosko</option>
+          </select>
+
+          <select
+            value={store.planStatus || 'active'}
+            onChange={(e) => handlePatchStore(store.slug, { planStatus: e.target.value })}
+            className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white"
+          >
+            <option value="active">🟢 Activo</option>
+            <option value="trial">🔵 Prueba</option>
+            <option value="past_due">🟡 Pendiente</option>
+            <option value="suspended">🔴 Suspendido</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => copyText(`tv-${store.slug}`, tvFullUrl)}
+            className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-xs font-bold text-yellow-300 rounded-lg border border-gray-700 flex items-center gap-1"
+            title={tvFullUrl}
+          >
+            {copiedId === `tv-${store.slug}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Tv className="w-3.5 h-3.5" />}
+            Link TV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => copyText(`adm-${store.slug}`, adminFullUrl)}
+            className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-xs font-bold text-cyan-300 rounded-lg border border-gray-700 flex items-center gap-1"
+            title={adminFullUrl}
+          >
+            {copiedId === `adm-${store.slug}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            Link Dueño
+          </button>
+
+          <a
+            href={getStoreTvPath(store.slug)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-1.5 bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 rounded-lg border border-blue-500/30"
+            title="Abrir vista TV"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
+
+          <button
+            type="button"
+            onClick={() => handleResetPin(store.slug, store.nombreComercio)}
+            className="p-1.5 bg-gray-800 hover:bg-gray-700 text-yellow-400 rounded-lg border border-gray-700"
+            title="Restablecer PIN del comercio"
+          >
+            <Key className="w-4 h-4" />
+          </button>
+
+          {store.slug !== 'belvedere' && (
+            <button
+              type="button"
+              onClick={() => handleDeleteStore(store.slug, store.nombreComercio)}
+              className="p-1.5 bg-red-950/60 hover:bg-red-900 text-red-400 rounded-lg border border-red-800/40"
+              title="Eliminar comercio"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100 p-3 sm:p-6">
@@ -255,25 +424,44 @@ export function SuperAdminPanel() {
           </div>
         )}
 
-        {/* KPIs responsivos */}
+        {/* KPIs discriminados: Comercios Activos, Kioskos Activos, Suspendidos y TVs */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setPanelFilter(panelFilter === 'comercios' ? 'all' : 'comercios')}
+            className={`text-left bg-gray-900 border rounded-2xl p-4 transition ${
+              panelFilter === 'comercios' ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-gray-800 hover:border-amber-500/40'
+            }`}
+          >
+            <span className="text-[11px] font-bold text-amber-400 uppercase">🛍️ Comercios Activos</span>
+            <p className="text-2xl font-black text-amber-300 mt-1">{activeComercios.length}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPanelFilter(panelFilter === 'kioskos' ? 'all' : 'kioskos')}
+            className={`text-left bg-gray-900 border rounded-2xl p-4 transition ${
+              panelFilter === 'kioskos' ? 'border-indigo-400 ring-2 ring-indigo-400/30' : 'border-gray-800 hover:border-indigo-500/40'
+            }`}
+          >
+            <span className="text-[11px] font-bold text-indigo-400 uppercase">🎰 Kioskos Activos</span>
+            <p className="text-2xl font-black text-indigo-300 mt-1">{activeKioskos.length}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPanelFilter(panelFilter === 'suspended' ? 'all' : 'suspended')}
+            className={`text-left bg-gray-900 border rounded-2xl p-4 transition ${
+              panelFilter === 'suspended' ? 'border-red-400 ring-2 ring-red-400/30' : 'border-gray-800 hover:border-red-500/40'
+            }`}
+          >
+            <span className="text-[11px] font-bold text-red-400 uppercase">🔴 Suspendidos</span>
+            <p className="text-2xl font-black text-red-300 mt-1">{suspendedStores.length}</p>
+          </button>
+
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-gray-400 uppercase">Total Locales</span>
-            <p className="text-2xl font-black text-white mt-1">{stores.length}</p>
-          </div>
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-amber-400 uppercase">Solo Publicidad</span>
-            <p className="text-2xl font-black text-amber-300 mt-1">{comerciosOnlyCount}</p>
-          </div>
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-emerald-400 uppercase">TVs en Vivo (SSE)</span>
+            <span className="text-[11px] font-bold text-emerald-400 uppercase">📺 TVs en Vivo (SSE)</span>
             <p className="text-2xl font-black text-emerald-300 mt-1">{totalConnectedTvs}</p>
-          </div>
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-            <span className="text-[11px] font-bold text-yellow-400 uppercase">MRR Est. ($1.090)</span>
-            <p className="text-2xl font-black text-yellow-300 mt-1">
-              $ {(activePaidCount * 1090).toLocaleString('es-UY')}
-            </p>
           </div>
         </section>
 
@@ -456,139 +644,82 @@ export function SuperAdminPanel() {
           </div>
         </form>
 
-        {/* Lista de comercios */}
-        <section className="flex flex-col gap-3">
-          {stores.map((store) => {
-            const tvFullUrl = window.location.origin + getStoreTvPath(store.slug);
-            const adminFullUrl = window.location.origin + getStoreAdminPath(store.slug);
-            const isComercio = store.storeType === 'comercio';
-            return (
-              <div
-                key={store.slug}
-                className="bg-gray-900 border border-gray-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow"
-              >
-                <div className="flex flex-col gap-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Store className="w-4 h-4 text-yellow-400 flex-shrink-0" />
-                    <span className="font-black text-base text-white">{store.nombreComercio}</span>
-                    <span className="text-xs font-mono text-gray-400 bg-gray-950 px-2 py-0.5 rounded border border-gray-800">
-                      {store.slug}
-                    </span>
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase border ${
-                        isComercio
-                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-                      }`}
-                    >
-                      {isComercio ? '🛍️ Solo Publicidad' : '🎰 Kiosko + Juegos'}
-                    </span>
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
-                        store.connectedTvs > 0
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-gray-800 text-gray-400'
-                      }`}
-                    >
-                      📺 {store.connectedTvs || 0} TV
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-400">
-                    Anuncios activos: <strong className="text-gray-200">{store.promosActivas}</strong> • Rotación:{' '}
-                    <strong className="text-gray-200">{store.rotationSeconds}s</strong>
-                  </p>
-                </div>
+        {/* Barra de pestañas / filtro de paneles */}
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'all', label: `Todos (${stores.length})` },
+            { id: 'comercios', label: `🛍️ Comercios Activos (${activeComercios.length})` },
+            { id: 'kioskos', label: `🎰 Kioskos Activos (${activeKioskos.length})` },
+            { id: 'suspended', label: `🔴 Suspendidos (${suspendedStores.length})` }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setPanelFilter(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black transition border ${
+                panelFilter === tab.id
+                  ? 'bg-emerald-500 text-black border-emerald-300 shadow'
+                  : 'bg-gray-900 text-gray-300 border-gray-800 hover:border-gray-600'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={normalizeLanguage(store.language)}
-                    onChange={(e) => handlePatchStore(store.slug, { language: e.target.value })}
-                    className="bg-gray-950 border border-yellow-500/40 rounded-lg px-2 py-1.5 text-xs font-bold text-yellow-300"
-                    title="Idioma de la Web App, App Android y anuncios"
-                  >
-                    {LANGUAGE_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+        {/* PANEL 1: COMERCIOS ACTIVOS */}
+        {(panelFilter === 'all' || panelFilter === 'comercios') && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-amber-500/30 pb-2">
+              <h2 className="text-sm font-black text-amber-400 uppercase tracking-wider">
+                🛍️ Comercios Activos ({activeComercios.length})
+              </h2>
+            </div>
+            {activeComercios.length === 0 ? (
+              <p className="text-xs text-gray-500 italic bg-gray-900/50 border border-gray-800 rounded-xl p-4">
+                No hay comercios activos en este momento.
+              </p>
+            ) : (
+              activeComercios.map(renderStoreCard)
+            )}
+          </section>
+        )}
 
-                  <select
-                    value={store.storeType || 'comercio'}
-                    disabled={normalizeLanguage(store.language) !== 'es'}
-                    onChange={(e) => handlePatchStore(store.slug, { storeType: e.target.value })}
-                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-200 disabled:opacity-50"
-                    title="Modo de operación del local"
-                  >
-                    <option value="comercio">🛍️ Comercio</option>
-                    <option value="kiosko">🎰 Kiosko</option>
-                  </select>
+        {/* PANEL 2: KIOSKOS ACTIVOS */}
+        {(panelFilter === 'all' || panelFilter === 'kioskos') && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-indigo-500/30 pb-2">
+              <h2 className="text-sm font-black text-indigo-400 uppercase tracking-wider">
+                🎰 Kioskos Activos ({activeKioskos.length})
+              </h2>
+            </div>
+            {activeKioskos.length === 0 ? (
+              <p className="text-xs text-gray-500 italic bg-gray-900/50 border border-gray-800 rounded-xl p-4">
+                No hay kioskos activos en este momento.
+              </p>
+            ) : (
+              activeKioskos.map(renderStoreCard)
+            )}
+          </section>
+        )}
 
-                  <select
-                    value={store.planStatus || 'active'}
-                    onChange={(e) => handlePatchStore(store.slug, { planStatus: e.target.value })}
-                    className="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white"
-                  >
-                    <option value="active">🟢 Activo</option>
-                    <option value="trial">🔵 Prueba</option>
-                    <option value="past_due">🟡 Pendiente</option>
-                    <option value="suspended">🔴 Suspendido</option>
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() => copyText(`tv-${store.slug}`, tvFullUrl)}
-                    className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-xs font-bold text-yellow-300 rounded-lg border border-gray-700 flex items-center gap-1"
-                    title={tvFullUrl}
-                  >
-                    {copiedId === `tv-${store.slug}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Tv className="w-3.5 h-3.5" />}
-                    Link TV
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => copyText(`adm-${store.slug}`, adminFullUrl)}
-                    className="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 text-xs font-bold text-cyan-300 rounded-lg border border-gray-700 flex items-center gap-1"
-                    title={adminFullUrl}
-                  >
-                    {copiedId === `adm-${store.slug}` ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    Link Dueño
-                  </button>
-
-                  <a
-                    href={getStoreTvPath(store.slug)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-1.5 bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 rounded-lg border border-blue-500/30"
-                    title="Abrir vista TV"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={() => handleResetPin(store.slug, store.nombreComercio)}
-                    className="p-1.5 bg-gray-800 hover:bg-gray-700 text-yellow-400 rounded-lg border border-gray-700"
-                    title="Restablecer PIN del comercio"
-                  >
-                    <Key className="w-4 h-4" />
-                  </button>
-
-                  {store.slug !== 'belvedere' && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteStore(store.slug, store.nombreComercio)}
-                      className="p-1.5 bg-red-950/60 hover:bg-red-900 text-red-400 rounded-lg border border-red-800/40"
-                      title="Eliminar comercio"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </section>
+        {/* PANEL 3: SUSPENDIDOS */}
+        {(panelFilter === 'all' || panelFilter === 'suspended') && (
+          <section className="flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-red-500/30 pb-2">
+              <h2 className="text-sm font-black text-red-400 uppercase tracking-wider">
+                🔴 Cuentas Suspendidas ({suspendedStores.length})
+              </h2>
+            </div>
+            {suspendedStores.length === 0 ? (
+              <p className="text-xs text-gray-500 italic bg-gray-900/50 border border-gray-800 rounded-xl p-4">
+                No hay cuentas suspendidas.
+              </p>
+            ) : (
+              suspendedStores.map(renderStoreCard)
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
