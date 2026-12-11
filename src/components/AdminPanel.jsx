@@ -108,7 +108,42 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = storeLang === 'zh' ? 'zh-CN' : storeLang;
     }
-  }, [storeLang]);
+    // Si el comercio está en Chino y el caché local del iPhone todavía tenía el anuncio de bienvenida viejo en español ('$ 290'), migrarlo automáticamente a Chino + Yuanes (¥)
+    if (storeLang === 'zh' && Array.isArray(data?.promociones)) {
+      const needsUpgrade = data.promociones.some(
+        (p) =>
+          p &&
+          (String(p.titulo || '').includes('Bienvenidos') ||
+            (String(p.id || '').startsWith('promo-welcome-') && String(p.precio || '').trim().startsWith('$')))
+      );
+      if (needsUpgrade) {
+        const upgradedPromos = data.promociones.map((p) => {
+          if (
+            p &&
+            (String(p.titulo || '').includes('Bienvenidos') ||
+              (String(p.id || '').startsWith('promo-welcome-') && String(p.precio || '').trim().startsWith('$')))
+          ) {
+            return {
+              ...p,
+              tag: '2027 新春特惠',
+              titulo: `欢迎光临 ${storeName}！`,
+              subtitulo: '2027 丁未羊年新春大吉 • 门店精选礼盒特惠',
+              precio: '¥ 88',
+              precioAnterior: '¥ 128',
+              nota: `2027 羊年大吉 • ${storeName}`,
+              tema: 'cny',
+              modelo: 'vitrina',
+              animacionNivel: 3
+            };
+          }
+          return p;
+        });
+        const nextData = { ...data, promociones: upgradedPromos };
+        setData(nextData);
+        saveLocalData(nextData, storeSlug);
+      }
+    }
+  }, [storeLang, data?.promociones, storeName, storeSlug]);
 
   const fileInputRef = useRef(null);
   const [saving, setSaving] = useState(false);

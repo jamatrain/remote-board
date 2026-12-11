@@ -899,19 +899,21 @@ class StoreRepository {
       ? (store.promociones || []).slice(0, 1)
       : store.promociones || [];
 
-    // Si un comercio ya creado en Chino ('zh') conserva la placa de bienvenida vieja en español ('$ 290'),
+    // Si un comercio en Chino ('zh') conserva la placa de bienvenida en español ('¡Bienvenidos...' / '$ 290'),
     // actualizarla automáticamente a la placa 2027 Año Nuevo Chino con Yuanes (¥)
     const effectivePromos =
       resolvedLang === 'zh'
         ? rawPromos.map((p) => {
+            const titleStr = String(p?.titulo || '');
+            const priceStr = String(p?.precio || '').trim();
             if (
               p &&
-              String(p.id || '').startsWith('promo-welcome-') &&
-              (String(p.titulo || '').includes('Bienvenidos') || String(p.precio || '').trim() === '$ 290')
+              (titleStr.includes('Bienvenidos') ||
+                (String(p.id || '').startsWith('promo-welcome-') && priceStr.startsWith('$')))
             ) {
               return {
                 ...createWelcomePromo(store.nombreComercio || DEFAULT_STORE_NAME, 'zh'),
-                id: p.id,
+                id: p.id || `promo-welcome-${Date.now()}`,
                 active: p.active !== false
               };
             }
