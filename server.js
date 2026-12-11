@@ -368,7 +368,7 @@ app.post('/api/tv/pair-confirm', (req, res) => {
 
   if (!store) {
     recordAuthFailure(req);
-    return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los 4 dígitos.' });
+    return res.status(400).json({ success: false, error: 'PIN incorrecto. Verificá los dígitos (4 a 6).' });
   }
 
   clearAuthFailure(req);

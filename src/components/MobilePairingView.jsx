@@ -23,7 +23,7 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
       return;
     }
     if (!/^\d{4,6}$/.test(pin.trim())) {
-      setError('El PIN debe tener exactamente 4 dígitos');
+      setError('El PIN debe tener entre 4 y 6 dígitos');
       return;
     }
 
@@ -104,7 +104,7 @@ export function MobilePairingView({ tvId: initialTvId = '' }) {
               </div>
               <h2 className="text-2xl font-black text-white mb-1">Vincular Pantalla</h2>
               <p className="text-slate-400 text-xs">
-                Ingresá el PIN de 4 dígitos de tu comercio para activar la transmisión en el televisor.
+                Ingresá el PIN de 4 a 6 dígitos de tu comercio para activar la transmisión en el televisor.
               </p>
             </div>
 

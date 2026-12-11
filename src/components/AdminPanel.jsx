@@ -145,7 +145,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
-      if (urlPin && urlPin.length === 4) return true;
+      if (urlPin && /^\d{4,6}$/.test(urlPin)) return true;
       return !!localStorage.getItem(pinStorageKey);
     } catch (e) {
       return false;
@@ -254,7 +254,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   const handleVerifyPin = async (e) => {
     if (e) e.preventDefault();
     if (!pinInput || !/^\d{4,6}$/.test(pinInput)) {
-      setPinError('El PIN debe tener 4 dígitos numéricos');
+      setPinError('El PIN debe tener entre 4 y 6 dígitos numéricos');
       return;
     }
     try {
@@ -280,7 +280,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
   const handleChangePin = async (e) => {
     if (e) e.preventDefault();
     if (!newPinInput || !/^\d{4,6}$/.test(newPinInput)) {
-      alert('El nuevo PIN debe ser de 4 dígitos numéricos');
+      alert('El nuevo PIN debe ser de 4 a 6 dígitos numéricos');
       return;
     }
     try {
@@ -2662,7 +2662,7 @@ export function AdminPanel({ storeSlug = DEFAULT_STORE_SLUG }) {
               Cambiar PIN de Acceso
             </h3>
             <p className="text-xs text-gray-400">
-              Ingresá el nuevo PIN de 4 dígitos numéricos para proteger el panel de {storeName}.
+              Ingresá el nuevo PIN de 4 a 6 dígitos numéricos (recomendado: 6) para proteger el panel de {storeName}.
             </p>
 
             <form onSubmit={handleChangePin} className="flex flex-col gap-4">

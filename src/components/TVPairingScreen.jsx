@@ -126,7 +126,7 @@ export function TVPairingScreen({ onPaired }) {
       if (data.success && data.storeSlug) {
         handlePairSuccess(data.storeSlug, data.storeName);
       } else {
-        setError(data.error || 'PIN incorrecto. Verificá los 4 dígitos.');
+        setError(data.error || 'PIN incorrecto. Verificá los dígitos.');
         setPin('');
       }
     } catch (e) {
@@ -484,7 +484,7 @@ export function TVPairingScreen({ onPaired }) {
             Opción 2: Control Remoto del TV
           </h2>
           <p style={{ margin: '0 0 14px 0', color: '#CBD5E1', fontSize: '13.5px', textAlign: 'center' }}>
-            Ingresá el PIN de 4 dígitos de tu comercio:
+            Ingresá el PIN de tu comercio (4 a 6 dígitos):
           </p>
 
           {/* Casillas del PIN */}
