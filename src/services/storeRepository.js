@@ -19,8 +19,88 @@ const STORES_DIR = path.join(DATA_DIR, 'stores');
 export const DEFAULT_STORE_SLUG = 'belvedere';
 export const DEFAULT_STORE_NAME = 'Kiosko Belvedere';
 
-export function hashPin(pin) {
+const SCRYPT_PARAMS = { N: 4096, r: 8, p: 1 };
+const MAX_PROMOS_PER_STORE = 30;
+const ALLOWED_SCREEN_KEYS = [
+  'quinielaVespertina',
+  'tombolaVespertina',
+  'quinielaNocturna',
+  'tombolaNocturna',
+  'cincoDeOroSorteo',
+  'cincoDeOro'
+];
+
+function safeTimingEqual(aStr, bStr) {
+  const a = Buffer.from(String(aStr || ''), 'utf8');
+  const b = Buffer.from(String(bStr || ''), 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function legacySha256Pin(pin) {
   return crypto.createHash('sha256').update(String(pin || '').trim()).digest('hex');
+}
+
+/**
+ * Hash seguro de PIN con scrypt + salt aleatorio por comercio.
+ * Formato compacto de 63 caracteres: "s1$<16 hex salt>$<43 base64url key>"
+ * (compatible con VARCHAR(64) existente en Supabase).
+ */
+export function hashPin(pin) {
+  const clean = String(pin || '').trim();
+  const salt = crypto.randomBytes(8).toString('hex');
+  const derived = crypto.scryptSync(clean, salt, 32, SCRYPT_PARAMS).toString('base64url');
+  return `s1$${salt}$${derived}`;
+}
+
+export function verifyPinAgainstHash(pin, storedHash) {
+  const clean = String(pin || '').trim();
+  const hash = String(storedHash || '').trim();
+  if (!clean || !hash) return false;
+
+  if (hash.startsWith('s1$')) {
+    const parts = hash.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, expected] = parts;
+    if (!salt || !expected) return false;
+    try {
+      const derived = crypto.scryptSync(clean, salt, 32, SCRYPT_PARAMS).toString('base64url');
+      return safeTimingEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  // Retrocompatibilidad transparente con hashes SHA-256 heredados
+  return safeTimingEqual(legacySha256Pin(clean), hash);
+}
+
+function clampText(val, maxLen = 160) {
+  if (val === undefined || val === null) return '';
+  return String(val).trim().slice(0, maxLen);
+}
+
+function sanitizePromoSlide(raw, idx) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    id: clampText(raw.id || `promo-${Date.now()}-${idx}`, 64),
+    active: raw.active !== false,
+    tag: clampText(raw.tag, 60),
+    titulo: clampText(raw.titulo, 120),
+    subtitulo: clampText(raw.subtitulo, 180),
+    precio: clampText(raw.precio, 40),
+    precioAnterior: clampText(raw.precioAnterior, 40),
+    nota: clampText(raw.nota, 160),
+    tema: clampText(raw.tema || 'orange', 32),
+    modelo: clampText(raw.modelo || 'inclinado', 32),
+    animacionNivel: Math.min(3, Math.max(1, parseInt(raw.animacionNivel, 10) || 2))
+  };
+}
+
+export function sanitizeStoreMeta(store) {
+  if (!store) return null;
+  const { pinHash, ...safe } = store;
+  return safe;
 }
 
 export function normalizeSlug(raw) {
@@ -814,21 +894,32 @@ class StoreRepository {
     if (!store || !providedPin) return false;
     const raw = String(providedPin).trim();
     const masterKey = process.env.MASTER_ADMIN_KEY || DEFAULT_PIN;
-    if (raw === masterKey) return true;
-    if (store.slug === DEFAULT_STORE_SLUG && raw === DEFAULT_PIN) return true;
-    return hashPin(raw) === store.pinHash;
+    if (safeTimingEqual(raw, masterKey)) return true;
+
+    const matched = verifyPinAgainstHash(raw, store.pinHash);
+    if (matched && !String(store.pinHash || '').startsWith('s1$')) {
+      // Migración silenciosa de SHA-256 heredado a scrypt con salt
+      store.pinHash = hashPin(raw);
+      this._writeStoreToDisk(store);
+      this._upsertStoreSupabase(store);
+    }
+    return matched;
   }
 
   findStoreByPin(providedPin) {
     if (!providedPin) return null;
     const raw = String(providedPin).trim();
     if (!/^\d{4,6}$/.test(raw)) return null;
-    const targetHash = hashPin(raw);
 
     // Match ONLY against actual store pinHash (never MASTER_ADMIN_KEY) and skip suspended stores
     for (const store of this.stores.values()) {
       if (store.planStatus === 'suspended') continue;
-      if (store.pinHash === targetHash) {
+      if (verifyPinAgainstHash(raw, store.pinHash)) {
+        if (!String(store.pinHash || '').startsWith('s1$')) {
+          store.pinHash = hashPin(raw);
+          this._writeStoreToDisk(store);
+          this._upsertStoreSupabase(store);
+        }
         return store;
       }
     }
@@ -988,37 +1079,73 @@ class StoreRepository {
     const now = new Date().toISOString();
 
     if (typeof payload.nombreComercio === 'string' && payload.nombreComercio.trim()) {
-      store.nombreComercio = payload.nombreComercio.trim();
+      store.nombreComercio = clampText(payload.nombreComercio, 100);
     }
     if (typeof payload.isPaused === 'boolean') {
       store.isPaused = payload.isPaused;
     }
     if (payload.rotationSeconds !== undefined) {
-      store.rotationSeconds = Math.max(5, parseInt(payload.rotationSeconds, 10) || 60);
+      store.rotationSeconds = Math.min(300, Math.max(5, parseInt(payload.rotationSeconds, 10) || 60));
     }
     if (payload.activeScreens && typeof payload.activeScreens === 'object') {
-      store.activeScreens = {
-        ...store.activeScreens,
-        ...payload.activeScreens
-      };
+      const nextScreens = { ...(store.activeScreens || {}) };
+      for (const k of ALLOWED_SCREEN_KEYS) {
+        if (typeof payload.activeScreens[k] === 'boolean') {
+          nextScreens[k] = payload.activeScreens[k];
+        }
+      }
+      store.activeScreens = nextScreens;
     }
     if (Array.isArray(payload.promociones)) {
-      store.promociones = payload.promociones;
+      store.promociones = payload.promociones
+        .slice(0, MAX_PROMOS_PER_STORE)
+        .map((p, idx) => sanitizePromoSlide(p, idx))
+        .filter(Boolean);
     }
     if (payload.mediosPago && typeof payload.mediosPago === 'object') {
       const curLang = normalizeLanguage(store.language || store.mediosPago?._language || 'es');
+      const incomingMetodos =
+        payload.mediosPago.metodos && typeof payload.mediosPago.metodos === 'object'
+          ? payload.mediosPago.metodos
+          : {};
+      const safeMetodos = { ...(store.mediosPago?.metodos || {}) };
+      for (const [k, v] of Object.entries(incomingMetodos)) {
+        if (/^[a-zA-Z0-9_]{1,32}$/.test(k) && typeof v === 'boolean') {
+          safeMetodos[k] = v;
+        }
+      }
       store.mediosPago = {
         ...(store.mediosPago || {}),
-        ...payload.mediosPago,
+        enabled:
+          typeof payload.mediosPago.enabled === 'boolean'
+            ? payload.mediosPago.enabled
+            : Boolean(store.mediosPago?.enabled),
+        titulo:
+          payload.mediosPago.titulo !== undefined
+            ? clampText(payload.mediosPago.titulo, 120)
+            : store.mediosPago?.titulo || '',
+        subtitulo:
+          payload.mediosPago.subtitulo !== undefined
+            ? clampText(payload.mediosPago.subtitulo, 180)
+            : store.mediosPago?.subtitulo || '',
+        notaPie:
+          payload.mediosPago.notaPie !== undefined
+            ? clampText(payload.mediosPago.notaPie, 180)
+            : store.mediosPago?.notaPie || '',
+        tema:
+          payload.mediosPago.tema !== undefined
+            ? clampText(payload.mediosPago.tema, 32)
+            : store.mediosPago?.tema || 'mercado',
+        destacarMercadoPago:
+          typeof payload.mediosPago.destacarMercadoPago === 'boolean'
+            ? payload.mediosPago.destacarMercadoPago
+            : Boolean(store.mediosPago?.destacarMercadoPago),
         _language: curLang,
-        metodos: {
-          ...(store.mediosPago?.metodos || {}),
-          ...(payload.mediosPago.metodos || {})
-        }
+        metodos: safeMetodos
       };
     }
     if (payload.cincoDeOro?.tema) {
-      store.cincoDeOroTema = payload.cincoDeOro.tema;
+      store.cincoDeOroTema = clampText(payload.cincoDeOro.tema, 32);
     }
     if (!payload._syncGlobalDraws || payload.configUpdatedAt) {
       store.configUpdatedAt = payload.configUpdatedAt || now;

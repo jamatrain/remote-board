@@ -9,6 +9,7 @@ import { syncWithLaBanca } from './src/services/labanca.js';
 import {
   storeRepository,
   normalizeSlug,
+  sanitizeStoreMeta,
   DEFAULT_STORE_SLUG
 } from './src/services/storeRepository.js';
 
@@ -16,19 +17,78 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 3000;
 const MASTER_ADMIN_KEY = process.env.MASTER_ADMIN_KEY || process.env.ADMIN_PIN || '4355';
 const INTERNAL_SYNC_SECRET = process.env.SYNC_SECRET || MASTER_ADMIN_KEY;
+const PUBLIC_BASE_URL = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
 
-app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+if (process.env.NODE_ENV === 'production' && (!process.env.MASTER_ADMIN_KEY || MASTER_ADMIN_KEY === '4355')) {
+  console.warn(
+    '⚠️ [SECURITY] MASTER_ADMIN_KEY no está configurada o usa el valor por defecto. Definí una clave fuerte (24+ caracteres) en Render.'
+  );
+}
+
+// CORS con allowlist (permite apps nativas sin Origin, dominio Render, localhost y ALLOWED_ORIGINS)
+const EXTRA_ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true; // Apps nativas Android/TV, curl, same-origin sin header Origin
+  if (EXTRA_ALLOWED_ORIGINS.includes(origin)) return true;
+  if (PUBLIC_BASE_URL && origin === PUBLIC_BASE_URL) return true;
+  try {
+    const u = new URL(origin);
+    if (u.protocol === 'capacitor:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
+      return true;
+    }
+    if (u.protocol === 'https:' && u.hostname.endsWith('.onrender.com')) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'x-admin-pin', 'x-master-key', 'x-store-slug', 'x-sync-secret']
+  })
+);
+app.use(express.json({ limit: '256kb' }));
 
 // Security headers & prevent TV browser from caching outdated HTML/JS bundles
 app.set('trust proxy', 1);
+const CSP_HEADER = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://info-api.labanca.com.uy",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'"
+].join('; ');
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Content-Security-Policy', CSP_HEADER);
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
@@ -36,11 +96,50 @@ app.use((req, res, next) => {
 });
 
 // ============================================================================
-// PROTECCIÓN ANTI-FUERZA BRUTA (RATE LIMITER EN MEMORIA POR IP PARA PIN / SUPERADMIN)
+// PROTECCIÓN ANTI-FUERZA BRUTA Y ANTI-DOS (RATE LIMITERS EN MEMORIA CON TOPE)
 // ============================================================================
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_MAX_FAILURES = 12;
+const MAX_RATE_LIMIT_ENTRIES = 10000;
 const authFailuresByIp = new Map(); // Map<ip, { count, resetAt }>
+
+const PAIR_INIT_WINDOW_MS = 10 * 60 * 1000;
+const PAIR_INIT_MAX_REQUESTS = 20;
+const pairInitByIp = new Map(); // Map<ip, { count, resetAt }>
+
+function pruneRateLimitMap(map) {
+  const now = Date.now();
+  for (const [key, entry] of map.entries()) {
+    if (now > entry.resetAt) map.delete(key);
+  }
+  if (map.size > MAX_RATE_LIMIT_ENTRIES) {
+    const excess = map.size - MAX_RATE_LIMIT_ENTRIES;
+    let removed = 0;
+    for (const key of map.keys()) {
+      map.delete(key);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
+}
+
+setInterval(() => {
+  pruneRateLimitMap(authFailuresByIp);
+  pruneRateLimitMap(pairInitByIp);
+}, 5 * 60 * 1000).unref();
+
+function isPairInitRateLimited(req) {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const entry = pairInitByIp.get(ip);
+  if (!entry || now > entry.resetAt) {
+    if (pairInitByIp.size >= MAX_RATE_LIMIT_ENTRIES) pruneRateLimitMap(pairInitByIp);
+    pairInitByIp.set(ip, { count: 1, resetAt: now + PAIR_INIT_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > PAIR_INIT_MAX_REQUESTS;
+}
 
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
@@ -200,7 +299,7 @@ function verifyStorePinMiddleware(req, res, next) {
       error: 'Esta cuenta se encuentra suspendida. Contactá al soporte para reactivar el servicio.'
     });
   }
-  const providedPin = req.headers['x-admin-pin'] || req.body?.adminPin || req.query?.pin;
+  const providedPin = req.headers['x-admin-pin'] || req.body?.adminPin;
   if (!storeRepository.verifyStorePin(slug, providedPin)) {
     recordAuthFailure(req);
     return res.status(401).json({ success: false, error: 'PIN de seguridad incorrecto' });
@@ -217,7 +316,8 @@ function verifyMasterAdminMiddleware(req, res, next) {
       error: 'Demasiados intentos fallidos. Esperá 15 minutos.'
     });
   }
-  const key = req.headers['x-master-key'] || req.query?.masterKey || req.body?.masterKey;
+  // Aceptar clave maestra solo por header (nunca por query string para no exponerla en logs)
+  const key = req.headers['x-master-key'];
   if (!safeSecretEqual(key, MASTER_ADMIN_KEY)) {
     recordAuthFailure(req);
     return res.status(401).json({ success: false, error: 'Clave maestra inválida' });
@@ -304,6 +404,7 @@ app.post('/api/stores/:slug/verify-pin', handleVerifyPin);
 // TV PAIRING (QR & PIN ONBOARDING)
 // ============================================================================
 const tvPairingSessions = new Map();
+const MAX_TV_PAIRING_SESSIONS = 2000;
 
 function cleanExpiredTvPairings() {
   const now = Date.now();
@@ -313,12 +414,24 @@ function cleanExpiredTvPairings() {
     }
   }
 }
-setInterval(cleanExpiredTvPairings, 60 * 1000);
+setInterval(cleanExpiredTvPairings, 60 * 1000).unref();
 
 app.post('/api/tv/pair-init', (req, res) => {
+  if (isPairInitRateLimited(req)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Demasiadas solicitudes de vinculación. Esperá unos minutos.'
+    });
+  }
   cleanExpiredTvPairings();
-  const rawId = req.body?.tvId || Math.random().toString(36).substring(2, 8).toUpperCase();
-  const tvId = String(rawId).trim().toUpperCase();
+  if (tvPairingSessions.size >= MAX_TV_PAIRING_SESSIONS) {
+    const oldestKey = tvPairingSessions.keys().next().value;
+    if (oldestKey) tvPairingSessions.delete(oldestKey);
+  }
+  const requestedId = typeof req.body?.tvId === 'string' ? req.body.tvId.trim().toUpperCase() : '';
+  const tvId = /^[A-Z0-9-]{4,24}$/.test(requestedId)
+    ? requestedId
+    : crypto.randomBytes(4).toString('hex').toUpperCase();
   tvPairingSessions.set(tvId, {
     createdAt: Date.now(),
     paired: false,
@@ -506,10 +619,15 @@ app.post('/api/stores/:slug/sync', verifyStorePinMiddleware, handleSync);
 // ENDPOINT INTERNO PARA AGENTE POLLER CON IP URUGUAYA (ANTEL BRIDGE)
 // ============================================================================
 app.post('/api/internal/draws', (req, res) => {
-  const secret = req.headers['x-sync-secret'] || req.query?.secret;
+  if (isIpRateLimited(req)) {
+    return res.status(429).json({ success: false, error: 'Demasiados intentos fallidos. Esperá 15 minutos.' });
+  }
+  const secret = req.headers['x-sync-secret'];
   if (!safeSecretEqual(secret, INTERNAL_SYNC_SECRET)) {
+    recordAuthFailure(req);
     return res.status(401).json({ success: false, error: 'Sync secret inválido' });
   }
+  clearAuthFailure(req);
   const updatedDraws = storeRepository.updateGlobalDraws(req.body || {});
   broadcastAllStoresUpdate();
   console.log('🇺🇾 [Antel Bridge] Sorteos oficiales recibidos y distribuidos a todas las pantallas');
@@ -573,7 +691,7 @@ app.patch('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, async (re
       success: true,
       supabaseSynced: !storeRepository.supabaseLastError,
       supabaseLastError: storeRepository.supabaseLastError || null,
-      store: updated
+      store: sanitizeStoreMeta(updated)
     });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -597,11 +715,25 @@ app.delete('/api/superadmin/stores/:slug', verifyMasterAdminMiddleware, (req, re
 // ============================================================================
 // SSE STREAM AISLADO POR COMERCIO
 // ============================================================================
+const MAX_SSE_PER_STORE = 20;
+const MAX_SSE_PER_IP = 10;
+const sseCountByIp = new Map();
+
 const handleSseEvents = (req, res) => {
   const slug = resolveRequestSlug(req);
   const initialView = storeRepository.buildBoardView(slug);
   if (!initialView) {
     return res.status(404).json({ success: false, error: 'Comercio no encontrado' });
+  }
+
+  const room = getRoom(slug);
+  const ip = getClientIp(req);
+  const currentIpCount = sseCountByIp.get(ip) || 0;
+  if (room.size >= MAX_SSE_PER_STORE || currentIpCount >= MAX_SSE_PER_IP) {
+    return res.status(429).json({
+      success: false,
+      error: 'Límite de pantallas simultáneas alcanzado.'
+    });
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -610,9 +742,9 @@ const handleSseEvents = (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
-  const client = { id: `${slug}-${Date.now()}-${Math.random()}`, res, connectedAt: Date.now() };
-  const room = getRoom(slug);
+  const client = { id: `${slug}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`, res, connectedAt: Date.now(), ip };
   room.add(client);
+  sseCountByIp.set(ip, currentIpCount + 1);
   storeRepository.recordTvHeartbeat(slug, initialView.updatedAt);
 
   // Send initial data for THIS store immediately
@@ -629,6 +761,9 @@ const handleSseEvents = (req, res) => {
   req.on('close', () => {
     clearInterval(pingInterval);
     room.delete(client);
+    const left = (sseCountByIp.get(ip) || 1) - 1;
+    if (left <= 0) sseCountByIp.delete(ip);
+    else sseCountByIp.set(ip, left);
   });
 };
 
@@ -673,9 +808,20 @@ async function streamApkFromOrigin(upstreamUrl, filename, res) {
 }
 
 function getRequestOrigin(req) {
-  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-  const host = req.headers['x-forwarded-host'] || req.get('host');
-  return host ? `${proto}://${host}` : 'https://remote-board-xf6p.onrender.com';
+  if (PUBLIC_BASE_URL) return PUBLIC_BASE_URL;
+  const rawHost = String(req.headers['x-forwarded-host'] || req.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isValidHost =
+    /^[a-z0-9-]+\.onrender\.com$/.test(rawHost) ||
+    /^localhost(:\d{2,5})?$/.test(rawHost) ||
+    /^127\.0\.0\.1(:\d{2,5})?$/.test(rawHost);
+  if (!isValidHost) {
+    return 'https://remote-board-xf6p.onrender.com';
+  }
+  const proto = rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1') ? 'http' : 'https';
+  return `${proto}://${rawHost}`;
 }
 
 app.get(['/apk', '/descargar-tv', '/tv-apk'], (req, res) => {

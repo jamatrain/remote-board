@@ -50,3 +50,17 @@ CREATE INDEX IF NOT EXISTS idx_rb_stores_plan_status ON public.rb_stores(plan_st
 
 -- Migración rápida para bases existentes (ejecutar en Supabase SQL Editor si la tabla ya existía):
 ALTER TABLE public.rb_stores ADD COLUMN IF NOT EXISTS language VARCHAR(8) NOT NULL DEFAULT 'es';
+ALTER TABLE public.rb_stores ALTER COLUMN pin_hash TYPE TEXT;
+
+-- ============================================================================
+-- HARDENING SUPABASE: Row Level Security (RLS) estricto
+-- Bloquea todo acceso directo con anon/authenticated key; solo el backend con
+-- service_role (que bypasea RLS) puede leer/escribir rb_stores y rb_global_draws.
+-- ============================================================================
+ALTER TABLE public.rb_stores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rb_stores FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.rb_global_draws ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rb_global_draws FORCE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.rb_stores FROM anon, authenticated;
+REVOKE ALL ON TABLE public.rb_global_draws FROM anon, authenticated;
