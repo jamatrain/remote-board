@@ -110,6 +110,31 @@ docker buildx build --platform linux/amd64 -t tu-usuario/remote-board:multistore
 
 ---
 
+## 🔒 6. Seguridad y Hardening en Producción
+
+La plataforma cuenta con endurecimiento integral en capas (autenticación, API HTTP, base de datos y contenedor):
+
+### Autenticación y Criptografía
+* **PINs de 4 a 6 dígitos (6 recomendados) con `scrypt` + salt aleatorio:** cada comercio almacena su PIN con un salt aleatorio único de 64 bits y derivación `crypto.scryptSync` (`s1$<salt>$<hash>`), eliminando ataques de diccionario precalculado (*rainbow tables*). Los hashes SHA-256 heredados se migran de forma transparente en el siguiente inicio de sesión.
+* **Comparación en tiempo constante (`crypto.timingSafeEqual`):** aplicada a `MASTER_ADMIN_KEY`, `SYNC_SECRET` y verificación de PINs para prevenir ataques de temporización (*timing attacks*).
+* **Cero secretos en URL:** los endpoints administrativos y de sincronización aceptan credenciales exclusivamente por cabeceras HTTP (`x-admin-pin`, `x-master-key`, `x-sync-secret`), evitando fugas en logs de servidor, proxies o historial del navegador.
+* **Saneamiento de respuestas API:** ningún endpoint (incluyendo `/api/data` y `PATCH /api/superadmin/stores/:slug`) expone `pinHash`.
+* **Aislamiento de cuentas suspendidas:** `findStoreByPin` y los middlewares de autenticación rechazan cuentas con estado `suspended` y nunca aceptan `MASTER_ADMIN_KEY` como PIN de comercio.
+
+### Protección HTTP, CORS y Anti-DoS
+* **Cabeceras de seguridad endurecidas:** `X-Powered-By` deshabilitado, `Strict-Transport-Security` (HSTS), `Content-Security-Policy` (CSP), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy` y `Referrer-Policy: no-referrer`.
+* **CORS por allowlist:** restringido a `*.onrender.com`, `localhost`, clientes nativos sin `Origin` y orígenes declarados en `ALLOWED_ORIGINS`.
+* **Rate Limiting con tope de memoria:** bloqueo temporal por IP (12 intentos fallidos / 15 min → HTTP `429`) en login por PIN, `/superadmin`, `/api/tv/pair-confirm`, `/api/tv/login-pin` y `/api/internal/draws`, más límite específico en `/api/tv/pair-init` (20 req / 10 min) y limpieza automática periódica.
+* **Códigos de emparejamiento criptográficos:** generación de `tvId` con `crypto.randomBytes()` y tope de sesiones activas en memoria.
+* **Límites de conexión y payloads:** tope de conexiones SSE simultáneas (20 por comercio / 10 por IP), límite JSON de `256kb`, máximo de 30 promociones por comercio, validación de longitudes y whitelist estricta de claves en `activeScreens` y `mediosPago`.
+* **Protección contra Host Header Injection en OTA:** `/api/tv/version` valida el host permitido (o usa `PUBLIC_BASE_URL`) antes de construir la URL de descarga del APK.
+
+### Base de Datos (Supabase) y Contenedor (Docker)
+* **Row Level Security (RLS) estricto en Supabase:** `ENABLE` y `FORCE ROW LEVEL SECURITY` en `rb_stores` y `rb_global_draws`, con `REVOKE ALL` para `anon` y `authenticated`. Solo el backend accede mediante la clave privilegiada `SUPABASE_SERVICE_ROLE_KEY` (soporta tanto claves opacas nuevas `sb_secret_...` vía header `apikey` como JWTs legacy).
+* **Contenedor Docker sin `root`:** compilación determinista con `npm ci --omit=dev` y ejecución bajo `USER node` con permisos restringidos exclusivamente a `/app/data`.
+
+---
+
 ## 📚 Documentación Técnica Adicional
 * Especificación SDD y Plan Comercial Montevideo: [`docs/SDD_MULTI_STORE_SAAS_MONTEVIDEO.md`](./docs/SDD_MULTI_STORE_SAAS_MONTEVIDEO.md)
 * Esquema SQL Multi-Comercio Supabase: [`docs/supabase_multistore_schema.sql`](./docs/supabase_multistore_schema.sql)
