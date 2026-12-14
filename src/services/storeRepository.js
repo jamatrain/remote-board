@@ -467,6 +467,18 @@ class StoreRepository {
     }
   }
 
+  _supabaseHeaders(extra = {}) {
+    const headers = {
+      apikey: this.supabaseKey,
+      ...extra
+    };
+    // Las nuevas claves opacas sb_secret_ no son JWT; solo enviar Authorization Bearer para JWT legacy (eyJ...)
+    if (this.supabaseKey && !this.supabaseKey.startsWith('sb_')) {
+      headers.Authorization = `Bearer ${this.supabaseKey}`;
+    }
+    return headers;
+  }
+
   async syncFromSupabaseOnBoot() {
     // 1. Hidratación desde Upstash Redis si está activo (incluye compatibilidad con kb:board_data de main)
     if (this.isUpstashEnabled && !this.isSupabaseEnabled) {
@@ -524,11 +536,7 @@ class StoreRepository {
     if (!this.isSupabaseEnabled) return;
 
     try {
-      const headers = {
-        apikey: this.supabaseKey,
-        Authorization: `Bearer ${this.supabaseKey}`,
-        Accept: 'application/json'
-      };
+      const headers = this._supabaseHeaders({ Accept: 'application/json' });
 
       const [drawsRes, storesRes] = await Promise.all([
         fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws?id=eq.uy_official&limit=1`, { headers }),
@@ -613,12 +621,10 @@ class StoreRepository {
     try {
       const res = await fetch(`${this.supabaseUrl}/rest/v1/rb_global_draws?on_conflict=id`, {
         method: 'POST',
-        headers: {
-          apikey: this.supabaseKey,
-          Authorization: `Bearer ${this.supabaseKey}`,
+        headers: this._supabaseHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
-        },
+        }),
         body: JSON.stringify({
           id: 'uy_official',
           fecha_general: draws.fechaGeneral || '',
@@ -669,12 +675,10 @@ class StoreRepository {
     const postRow = async (row) =>
       fetch(`${this.supabaseUrl}/rest/v1/rb_stores?on_conflict=slug`, {
         method: 'POST',
-        headers: {
-          apikey: this.supabaseKey,
-          Authorization: `Bearer ${this.supabaseKey}`,
+        headers: this._supabaseHeaders({
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
-        },
+        }),
         body: JSON.stringify(row)
       });
 
@@ -880,10 +884,7 @@ class StoreRepository {
     if (this.isSupabaseEnabled) {
       fetch(`${this.supabaseUrl}/rest/v1/rb_stores?slug=eq.${encodeURIComponent(clean)}`, {
         method: 'DELETE',
-        headers: {
-          apikey: this.supabaseKey,
-          Authorization: `Bearer ${this.supabaseKey}`
-        }
+        headers: this._supabaseHeaders()
       }).catch(() => {});
     }
     return true;
