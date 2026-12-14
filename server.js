@@ -69,11 +69,12 @@ app.use(express.json({ limit: '256kb' }));
 app.set('trust proxy', 1);
 const CSP_HEADER = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://info-api.labanca.com.uy",
+  "connect-src 'self' https://info-api.labanca.com.uy https://fonts.googleapis.com https://fonts.gstatic.com",
+  "worker-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'"
