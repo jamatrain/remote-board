@@ -22,6 +22,7 @@ import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -45,6 +46,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private val handler = Handler(Looper.getMainLooper())
+    private var retryRunnable: Runnable? = null
+    private var loadTimeoutRunnable: Runnable? = null
     private var retryCount = 0
     private var isPageLoadedSuccessfully = false
     private var hasError = false
@@ -56,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         const val DEFAULT_URL = "https://remote-board-xf6p.onrender.com/tv"
         const val LEGACY_DEFAULT_URL = "https://kiosko-belvedere.onrender.com/tv"
         const val RETRY_DELAY_MS = 5000L
+        const val LOAD_TIMEOUT_MS = 20000L
         const val UPDATE_CHECK_DELAY_MS = 10000L
     }
 
@@ -152,17 +156,75 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                if (!hasError) {
-                    isPageLoadedSuccessfully = true
-                    retryCount = 0
-                    loadingLayout.animate()
-                        .alpha(0f)
-                        .setDuration(400)
-                        .withEndAction {
-                            loadingLayout.visibility = View.GONE
-                            loadingLayout.alpha = 1f
+                cancelLoadTimeout()
+                if (hasError) return
+
+                // Verificar que la página cargada sea realmente Remote Board y NO el interstitial
+                // de "Application loading / Waking up" que sirve Render durante el cold-start.
+                val verifyJs = """
+                    (function() {
+                        try {
+                            var hasRoot = !!document.getElementById('root');
+                            var title = (document.title || '').toLowerCase();
+                            var bodyText = ((document.body && document.body.innerText) || '').toLowerCase();
+                            var isRenderInterstitial =
+                                (bodyText.indexOf('render') !== -1 &&
+                                    (bodyText.indexOf('loading') !== -1 ||
+                                     bodyText.indexOf('waking') !== -1 ||
+                                     bodyText.indexOf('starting') !== -1 ||
+                                     bodyText.indexOf('spin') !== -1)) ||
+                                title.indexOf('application loading') !== -1 ||
+                                title.indexOf('502') !== -1 ||
+                                title.indexOf('503') !== -1 ||
+                                title.indexOf('504') !== -1;
+                            return hasRoot && !isRenderInterstitial;
+                        } catch (e) {
+                            return false;
                         }
-                        .start()
+                    })();
+                """.trimIndent()
+
+                view?.evaluateJavascript(verifyJs) { result ->
+                    if (isFinishing || isDestroyed) return@evaluateJavascript
+                    val isRealApp = result?.trim() == "true"
+                    if (isRealApp) {
+                        isPageLoadedSuccessfully = true
+                        retryCount = 0
+                        cancelRetry()
+                        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        loadingLayout.animate()
+                            .alpha(0f)
+                            .setDuration(400)
+                            .withEndAction {
+                                loadingLayout.visibility = View.GONE
+                                loadingLayout.alpha = 1f
+                            }
+                            .start()
+                    } else if (!isPageLoadedSuccessfully) {
+                        // Render devolvió su pantalla temporal de encendido: detener su loop interno
+                        // y reintentar limpiamente desde la app nativa.
+                        hasError = true
+                        webView.stopLoading()
+                        scheduleAutoRetry("Despertando servidor en la nube...")
+                    }
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                val statusCode = errorResponse?.statusCode ?: 0
+                if (request?.isForMainFrame == true && statusCode >= 500) {
+                    if (isPageLoadedSuccessfully) {
+                        return
+                    }
+                    hasError = true
+                    cancelLoadTimeout()
+                    webView.stopLoading()
+                    scheduleAutoRetry("Servidor iniciando (HTTP $statusCode)...")
                 }
             }
 
@@ -177,6 +239,7 @@ class MainActivity : AppCompatActivity() {
                     if (isPageLoadedSuccessfully) {
                         return
                     }
+                    cancelLoadTimeout()
                     // Si falló con red, intentar inmediatamente servir desde caché offline antes de reintentar
                     if (!triedCacheFallback) {
                         triedCacheFallback = true
@@ -185,7 +248,7 @@ class MainActivity : AppCompatActivity() {
                         return
                     }
                     hasError = true
-                    scheduleAutoRetry()
+                    scheduleAutoRetry("Sin respuesta del servidor...")
                 }
             }
         }
@@ -225,33 +288,65 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun cancelRetry() {
+        retryRunnable?.let { handler.removeCallbacks(it) }
+        retryRunnable = null
+    }
+
+    private fun cancelLoadTimeout() {
+        loadTimeoutRunnable?.let { handler.removeCallbacks(it) }
+        loadTimeoutRunnable = null
+    }
+
     private fun loadTargetUrl() {
+        cancelRetry()
+        cancelLoadTimeout()
+
         val url = getTargetUrl()
         val online = isNetworkAvailable()
         triedCacheFallback = !online
-        webView.settings.cacheMode = if (online) {
-            WebSettings.LOAD_DEFAULT
-        } else {
-            WebSettings.LOAD_CACHE_ELSE_NETWORK
+        webView.settings.cacheMode = when {
+            !online -> WebSettings.LOAD_CACHE_ELSE_NETWORK
+            retryCount > 0 -> WebSettings.LOAD_NO_CACHE
+            else -> WebSettings.LOAD_DEFAULT
         }
-        tvStatus.text = if (online) {
-            "Conectando con el servidor..."
-        } else {
-            "Iniciando en modo offline (sin Wi-Fi)..."
+        tvStatus.text = when {
+            !online -> "Iniciando en modo offline (sin Wi-Fi)..."
+            retryCount > 0 -> "Despertando servidor... (Intento ${retryCount + 1})"
+            else -> "Conectando con el servidor..."
         }
         loadingLayout.visibility = View.VISIBLE
+        hasError = false
+
+        // Watchdog de 20s: si Render mantiene el socket abierto durante el cold-start
+        // sin completar ni dar error, corta y reintenta limpiamente.
+        if (online && !isPageLoadedSuccessfully) {
+            val timeoutTask = Runnable {
+                if (!isPageLoadedSuccessfully && !isFinishing && !isDestroyed) {
+                    hasError = true
+                    webView.stopLoading()
+                    scheduleAutoRetry("El servidor está demorando en iniciar...")
+                }
+            }
+            loadTimeoutRunnable = timeoutTask
+            handler.postDelayed(timeoutTask, LOAD_TIMEOUT_MS)
+        }
+
         webView.loadUrl(url)
     }
 
-    private fun scheduleAutoRetry() {
+    private fun scheduleAutoRetry(reason: String = "Reconectando con el servidor...") {
         retryCount++
+        cancelLoadTimeout()
+        cancelRetry()
         loadingLayout.visibility = View.VISIBLE
-        tvStatus.text = "Reconectando en 5 segundos... (Intento $retryCount)"
+        tvStatus.text = "$reason Reintentando en 5s... (Intento $retryCount)"
 
-        handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({
+        val task = Runnable {
             loadTargetUrl()
-        }, RETRY_DELAY_MS)
+        }
+        retryRunnable = task
+        handler.postDelayed(task, RETRY_DELAY_MS)
     }
 
     // Soporte para Control Remoto de Android TV (D-Pad, flechas, números y menú)
