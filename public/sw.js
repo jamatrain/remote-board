@@ -13,7 +13,7 @@
  *     desde CacheStorage para que el TV arranque en pantalla completa sin error de red.
  */
 
-const CACHE_NAME = 'remote-board-shell-v3';
+const CACHE_NAME = 'remote-board-shell-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -58,8 +58,19 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Nunca interceptar API ni stream SSE
-  if (url.pathname.startsWith('/api/')) return;
+  // Nunca interceptar API, stream SSE ni descargas directas de APKs
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/apk' ||
+    url.pathname === '/tv-apk' ||
+    url.pathname === '/descargar-tv' ||
+    url.pathname === '/app' ||
+    url.pathname === '/android' ||
+    url.pathname === '/descargar-app' ||
+    url.pathname.endsWith('.apk')
+  ) {
+    return;
+  }
 
   // Navegación SPA (/tv, /s/:slug/tv, /, /superadmin)
   if (request.mode === 'navigate') {
